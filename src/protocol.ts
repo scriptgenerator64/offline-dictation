@@ -1,4 +1,4 @@
-import type { TranscribeOptions } from './engine/nano.ts';
+import type { TranscribeOptions, Transcript } from './engine/nano.ts';
 
 /** What the model download transfers. It unpacks to 333 MB. */
 export const DOWNLOAD_BYTES = 255770780;
@@ -10,7 +10,7 @@ export interface Requests {
 	load: { params: ArrayBuffer; result: void };
 	transcribe: {
 		params: { audio: Float32Array; options: TranscribeOptions };
-		result: string;
+		result: Transcript;
 	};
 }
 

@@ -1,4 +1,5 @@
 import type { InferenceSession, Tensor, TypedTensor } from 'onnxruntime-common';
+import { align } from './align.ts';
 import { logMel, MEL_BINS, SAMPLE_RATE } from './features.ts';
 import type { Tokenizer } from './tokenizer.ts';
 
@@ -27,10 +28,20 @@ export interface TranscribeOptions {
 	style: Style;
 }
 
+export interface Transcript {
+	text: string;
+	/** Where each word begins in the text, and when its middle was said. */
+	words: { at: number; seconds: number }[];
+	/** Length of the audio. */
+	seconds: number;
+}
+
 const LAYERS = 4;
 const KV_HEADS = 4;
 const HEAD_DIM = 128;
 const MAX_TOKENS = 512;
+/** Length of one frame of the word timings. */
+const FRAME_SECONDS = 0.08;
 
 type TensorConstructor = typeof Tensor;
 
@@ -54,15 +65,15 @@ export class Nano {
 	}
 
 	/** `audio` is mono 16 kHz, at most 35 seconds. */
-	async transcribe(recording: Float32Array, { language, style }: TranscribeOptions): Promise<string> {
+	async transcribe(recording: Float32Array, { language, style }: TranscribeOptions): Promise<Transcript> {
 		// Given a fraction of a second, the model writes "Yeah." or "Thank you." whatever it hears.
 		const audio = new Float32Array(Math.max(recording.length, SAMPLE_RATE));
 		audio.set(recording);
 		const { data, frames } = logMel(audio);
 
-		const encoded = await this.encoder.run(
+		const { timestamp_logprobs: timings, ...encoded } = await this.encoder.run(
 			{ input_features: new this.TensorClass('float32', data, [1, frames, MEL_BINS]) },
-			Array.from({ length: LAYERS }, (_, i) => [`cross_k_${i}`, `cross_v_${i}`]).flat(),
+			['timestamp_logprobs', ...Array.from({ length: LAYERS }, (_, i) => [`cross_k_${i}`, `cross_v_${i}`]).flat()],
 		);
 
 		const end = this.tokenizer.id('<|endoftext|>');
@@ -98,9 +109,26 @@ export class Nano {
 			tokens.push(next);
 			input = [next];
 		}
-		for (const tensor of [...Object.values(past), ...Object.values(encoded)]) tensor.dispose();
+		const text = this.tokenizer.decode(tokens);
+		const words = this.time(text, (timings as TypedTensor<'float32'>).data);
+		for (const tensor of [...Object.values(past), ...Object.values(encoded), timings!]) tensor.dispose();
+		return { text, words, seconds: recording.length / SAMPLE_RATE };
+	}
 
-		return this.tokenizer.decode(tokens);
+	private time(text: string, scores: Float32Array): Transcript['words'] {
+		const words = [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)].filter(({ isWordLike }) => isWordLike);
+		let end = 0;
+		const timed = words.map(({ segment, index }) => {
+			const between = text.slice(end, index);
+			end = index + segment.length;
+			const opening = /[\p{Ps}\p{Pi}"¿¡]*$/u.exec(between)![0];
+			return { at: index - opening.length, classes: this.tokenizer.timingClasses(segment, index === 0 || /\s/.test(between)) };
+		});
+		const frames = align(scores, this.tokenizer.timingClassCount, timed.flatMap(({ classes }) => classes));
+		return timed.flatMap(({ at, classes }) => {
+			const own = frames.splice(0, classes.length);
+			return own.length ? [{ at, seconds: ((own[0]! + own.at(-1)!) / 2 + 0.5) * FRAME_SECONDS }] : [];
+		});
 	}
 }
 

@@ -35,6 +35,7 @@ export class SetupModal extends Modal {
 
 	onClose(): void {
 		for (const ref of this.refs) this.plugin.events.offref(ref);
+		this.plugin.endTrial();
 		this.onDone();
 	}
 
@@ -65,7 +66,7 @@ export class SetupModal extends Modal {
 			this.showProgress();
 		} else {
 			const size = megabytes(DOWNLOAD_BYTES);
-			step.setDesc(error ? `Stopped at ${megabytes(bytes)} of ${size} MB: ${error}.` : `${size} MB, once on each device. Your voice never leaves it.`);
+			step.setDesc(error ? `Stopped at ${megabytes(bytes)} of ${size} MB (${error}). Check your connection and free space, then continue.` : `${size} MB, only once. Your voice never leaves this device.`);
 			step.addButton((button) =>
 				button
 					.setButtonText(error ? 'Continue' : 'Download')

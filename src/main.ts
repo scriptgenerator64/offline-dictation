@@ -3,6 +3,7 @@ import { keepAwake } from './awake.ts';
 import { Dictation } from './dictation.ts';
 import { Engine } from './engine.ts';
 import { SAMPLE_RATE } from './engine/features.ts';
+import { isInstalled } from './engine/files.ts';
 import { Indicator } from './indicator.ts';
 import { currentTarget, insert } from './note.ts';
 import { DEFAULT_SETTINGS, type Settings, OfflineDictationSettingTab } from './settings.ts';
@@ -11,6 +12,7 @@ import { encodeWav } from './wav.ts';
 
 /** State of this device only. It must not sync, unlike the settings. */
 interface DeviceState {
+	/** The model is on this device. All vaults share it. */
 	installed: boolean;
 	/** A recording has produced text. */
 	tried: boolean;
@@ -40,7 +42,8 @@ export default class OfflineDictation extends Plugin {
 
 	async onload(): Promise<void> {
 		this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<Settings> | null) };
-		this.device = { ...this.device, ...(this.app.loadLocalStorage(DEVICE_KEY) as Partial<DeviceState> | null) };
+		const device = this.app.loadLocalStorage(DEVICE_KEY) as Partial<DeviceState> | null;
+		this.device = { ...this.device, ...device, installed: await isInstalled() };
 		this.addSettingTab(new OfflineDictationSettingTab(this.app, this));
 		this.indicator = new Indicator(this, () => void this.toggle());
 		const ribbonIcon = this.addRibbonIcon('mic', 'Toggle recording', () => void this.toggle());
@@ -56,11 +59,17 @@ export default class OfflineDictation extends Plugin {
 				return true;
 			},
 		});
+		// In the background, timers stand still, and phones first close the apps that hold the most memory.
+		if (Platform.isMobile) {
+			this.registerDomEvent(document, 'visibilitychange', () => {
+				if (document.hidden && this.state === 'idle' && !this.download.running) this.engine.close();
+			});
+		}
 	}
 
 	onunload(): void {
-		window.clearTimeout(this.idleTimer);
 		this.discard();
+		window.clearTimeout(this.idleTimer);
 		this.engine.close();
 	}
 
@@ -94,11 +103,10 @@ export default class OfflineDictation extends Plugin {
 	}
 
 	async removeModel(): Promise<void> {
-		this.engine.close();
 		await this.engine.request('remove', undefined);
 		this.engine.close();
 		this.download.bytes = 0;
-		this.updateDevice({ installed: false });
+		this.updateDevice({ installed: await isInstalled() });
 	}
 
 	/** Starts a recording, or stops the one that is running. Its text goes to `show`, or into the note. */
@@ -116,17 +124,24 @@ export default class OfflineDictation extends Plugin {
 			else await this.start(show);
 		} finally {
 			this.busy = false;
+			this.closeEngineWhenIdle();
 			this.events.trigger('change');
 		}
+	}
+
+	/** Ends a trial recording whose window was closed. */
+	endTrial(): void {
+		if (this.show) this.discard();
 	}
 
 	private async start(show?: (text: string) => void): Promise<void> {
 		const { language, clean } = this.settings;
 		const dictation = new Dictation(this.engine, { language, style: clean ? 'clean' : 'verbatim' }, this.indicator);
+		this.show = show;
 		try {
-			await dictation.start();
-			this.dictation = dictation;
-			this.show = show;
+			await dictation.start(() => void this.toggle());
+			if (this.show === show) this.dictation = dictation;
+			else dictation.discard();
 		} catch (error) {
 			new Notice(`Could not use the microphone: ${messageOf(error)}`);
 		}
@@ -134,6 +149,7 @@ export default class OfflineDictation extends Plugin {
 
 	private async finish(dictation: Dictation): Promise<void> {
 		this.dictation = undefined;
+		const { show } = this;
 		const target = currentTarget(this.app);
 		try {
 			const text = await dictation.finish();
@@ -141,7 +157,7 @@ export default class OfflineDictation extends Plugin {
 				new Notice('No speech heard.');
 			} else {
 				this.updateDevice({ tried: true });
-				if (this.show) this.show(text);
+				if (show) show(text);
 				else await insert(this.app, target, text);
 			}
 		} catch (error) {
@@ -150,13 +166,19 @@ export default class OfflineDictation extends Plugin {
 			await this.app.vault.createBinary(path, encodeWav(dictation.audio, SAMPLE_RATE));
 			new Notice(`Transcription failed: ${messageOf(error)}\n\nYour recording is saved as ${path}`, 0);
 		}
-		this.idleTimer = window.setTimeout(() => this.engine.close(), IDLE_MS);
 	}
 
 	private discard(): void {
 		this.dictation?.discard();
 		this.dictation = undefined;
+		this.show = undefined;
+		this.closeEngineWhenIdle();
 		this.events.trigger('change');
+	}
+
+	private closeEngineWhenIdle(): void {
+		window.clearTimeout(this.idleTimer);
+		if (this.state === 'idle') this.idleTimer = window.setTimeout(() => this.engine.close(), IDLE_MS);
 	}
 }
 

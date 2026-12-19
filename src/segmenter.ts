@@ -1,16 +1,15 @@
 import { SAMPLE_RATE } from './engine/features.ts';
+import type { Transcript } from './engine/nano.ts';
 
-const PIECE = 15 * SAMPLE_RATE;
+const PIECE = 10 * SAMPLE_RATE;
 const SEARCH = 5 * SAMPLE_RATE;
 const WINDOW = SAMPLE_RATE / 10;
-const LEAD_IN = 4 * SAMPLE_RATE;
-/** More than anyone says during the lead-in. */
-const LEAD_IN_WORDS = 20;
+const LEAD_IN = 2 * SAMPLE_RATE;
 
 /**
  * Splits a live recording, so that most of it is transcribed by the time the speaker stops.
  * It cuts at the quietest moment of the last five seconds. The next piece starts a little earlier,
- * so that the model hears how the sentence began. join() takes out the words that were heard twice.
+ * so that the model hears how the sentence began. join() takes out what was heard twice.
  */
 export class Segmenter {
 	private chunks: Float32Array[] = [];
@@ -61,56 +60,26 @@ function quietest(audio: Float32Array, from: number): number {
 }
 
 /**
- * Joins the texts of the pieces. The end of one and the start of the next are the same words, heard twice,
- * so it passes from one to the other in the middle of the words they share.
+ * Joins the texts of the pieces. What lies between the start of one piece and the end of the piece before was heard
+ * twice. One hands over to the next in the middle of that, halfway between two words.
  */
-export function join(texts: string[]): string {
-	return texts.reduce((before, after) => {
-		const a = words(before).slice(-LEAD_IN_WORDS);
-		const b = words(after).slice(0, LEAD_IN_WORDS);
-		const [from, to] = overlap(a, b) ?? [];
-		return from && to ? before.slice(0, from.index) + after.slice(to.index) : append(before, after);
+export function join(pieces: Transcript[]): string {
+	return pieces.reduce((text, piece, i) => {
+		const before = pieces[i - 1];
+		if (!before) return piece.text;
+		const starts = before.seconds - LEAD_IN / SAMPLE_RATE;
+		const middle = before.seconds - LEAD_IN / SAMPLE_RATE / 2;
+		const next = before.words.find(({ seconds }) => seconds >= middle);
+		const last = before.words.filter(({ seconds }) => seconds < middle).at(-1);
+		const seam = ((last?.seconds ?? 0) + (next?.seconds ?? before.seconds)) / 2;
+		const first = piece.words.find(({ seconds }) => starts + seconds >= seam);
+		if (!first) return text;
+		const rest = piece.text.slice(first.at);
+		return next ? text.slice(0, text.length - before.text.length + next.at) + rest : text + gap(text, rest) + rest;
 	}, '');
 }
 
-/** Puts a space between two texts, except after Chinese or Japanese. */
-export function append(before: string, after: string): string {
-	const space = !before || !after || /[\s\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]$/.test(before) ? '' : ' ';
-	return before + space + after;
-}
-
-interface Word {
-	text: string;
-	index: number;
-}
-
-function words(text: string): Word[] {
-	return [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)]
-		.filter(({ isWordLike }) => isWordLike)
-		.map(({ segment, index }) => ({ text: segment.toLowerCase(), index }));
-}
-
-/**
- * Lines up the end of `a` with the start of `b`, the way DNA is assembled from overlapping reads: a word they share
- * counts for the match, and any other word counts against it. Only the first word of `b` is let off, as the cut may
- * go through it. Returns the middle shared word, as it is in each, or nothing if too little is shared, as when the
- * speaker paused for the whole lead-in.
- */
-function overlap(a: Word[], b: Word[]): [Word, Word] | undefined {
-	type Match = { score: number; shared: [Word, Word][] };
-	const better = (x: Match, y: Match) => (y.score > x.score ? y : x);
-	const skip = ({ score, shared }: Match): Match => ({ score: score - 1, shared });
-	// row[j] is the best match between the words of `a` so far and the first j words of `b`.
-	let row: Match[] = [{ score: 0, shared: [] }, ...b.map((_, j) => ({ score: -j - 1, shared: [] }))];
-	for (const x of a) {
-		const next: Match[] = [{ score: 0, shared: [] }];
-		b.forEach((y, j) => {
-			const both = row[j]!;
-			const matched = x.text === y.text ? { score: both.score + 1, shared: [...both.shared, [x, y] as [Word, Word]] } : j === 0 ? both : skip(both);
-			next.push(better(better(matched, skip(row[j + 1]!)), skip(next[j]!)));
-		});
-		row = next;
-	}
-	const { score, shared } = row.reduce(better);
-	return score > 0 ? shared[shared.length >> 1] : undefined;
+/** What belongs between two texts: a space, except after Chinese or Japanese. */
+export function gap(before: string, after: string): string {
+	return !before || !after || /[\s\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]$/.test(before) ? '' : ' ';
 }

@@ -22,6 +22,17 @@ async function folder(): Promise<FileSystemDirectoryHandle> {
 	return (await navigator.storage.getDirectory()).getDirectoryHandle(FOLDER, { create: true });
 }
 
+/** Whether the whole model is there. Unlike the rest, this also works outside a worker. */
+export async function isInstalled(): Promise<boolean> {
+	try {
+		const dir = await folder();
+		const files = await Promise.all(NAMES.map(async (name) => (await dir.getFileHandle(name)).getFile()));
+		return files.every((file, i) => file.size === FILES[NAMES[i]!]);
+	} catch {
+		return false;
+	}
+}
+
 export async function removeAll(): Promise<void> {
 	const dir = await folder();
 	for (const name of NAMES) await dir.removeEntry(name).catch(() => {});

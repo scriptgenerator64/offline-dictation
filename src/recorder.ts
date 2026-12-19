@@ -14,9 +14,11 @@ export class Recorder {
 	private stream: MediaStream | undefined;
 	private allowSleep: (() => void) | undefined;
 
-	async start(onAudio: (samples: Float32Array) => void): Promise<void> {
+	/** `onLost` is called when the microphone goes away, as when a headset is unplugged. */
+	async start(onAudio: (samples: Float32Array) => void, onLost: () => void): Promise<void> {
 		try {
 			this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false } });
+			this.stream.getAudioTracks()[0]!.addEventListener('ended', onLost);
 			const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
 			await this.context.audioWorklet.addModule(url);
 			URL.revokeObjectURL(url);

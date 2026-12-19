@@ -3,11 +3,13 @@ export interface TokenizerJson {
 	added_tokens: { id: number; content: string; special: boolean }[];
 }
 
-/** Decode-only view of a SentencePiece-style BPE tokenizer with byte fallback. */
+/** A SentencePiece-style BPE tokenizer with byte fallback. */
 export class Tokenizer {
 	private readonly pieces: string[] = [];
 	private readonly special = new Set<number>();
 	private readonly ids: Record<string, number>;
+	/** What the model's word timings tell apart: the pieces in order, without case and punctuation. */
+	private readonly classes = new Map<string, number>();
 
 	constructor(json: TokenizerJson) {
 		this.ids = json.model.vocab;
@@ -16,12 +18,35 @@ export class Tokenizer {
 			this.pieces[token.id] = token.content;
 			if (token.special) this.special.add(token.id);
 		}
+		this.pieces.forEach((piece, id) => {
+			const plain = /^<.+>$/.test(piece) ? piece : simplify(piece); // <unk>, and single bytes such as <0x0A>
+			const counts = plain && plain !== '▁' && (id === 0 || !this.special.has(id));
+			if (counts && !this.classes.has(plain)) this.classes.set(plain, this.classes.size);
+		});
+	}
+
+	/** The blank, which says that nothing new was said, comes last. */
+	get timingClassCount(): number {
+		return this.classes.size + 1;
 	}
 
 	id(piece: string): number {
 		const id = this.ids[piece] ?? this.pieces.indexOf(piece);
 		if (id < 0) throw new Error(`Token ${piece} is not in the vocabulary`);
 		return id;
+	}
+
+	/** The timing classes of one word. Neighbouring pieces merge for as long as the vocabulary has them as one, lowest first. */
+	timingClasses(word: string, startsAfterSpace: boolean): number[] {
+		const pieces = [...(startsAfterSpace ? '▁' : ''), ...simplify(word).replaceAll('.', '')];
+		for (;;) {
+			const merged = pieces.map((piece, i) => this.ids[piece + (pieces[i + 1] ?? ' ')] ?? Infinity);
+			const lowest = Math.min(...merged);
+			if (lowest === Infinity) break;
+			const at = merged.indexOf(lowest);
+			pieces.splice(at, 2, pieces[at]! + pieces[at + 1]!);
+		}
+		return pieces.map((piece) => this.classes.get(piece)).filter((id) => id !== undefined);
 	}
 
 	decode(ids: number[]): string {
@@ -36,4 +61,9 @@ export class Tokenizer {
 		}
 		return new TextDecoder().decode(Uint8Array.from(bytes)).trim();
 	}
+}
+
+function simplify(text: string): string {
+	const folded = text.normalize('NFKC').toLowerCase().replaceAll('ß', 'ss').replaceAll('ς', 'σ');
+	return folded.replace(/[\p{C}\p{P}\p{S}]/gu, (mark) => (mark === '▁' || mark === '.' ? mark : ''));
 }

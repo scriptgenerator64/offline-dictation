@@ -1,6 +1,6 @@
 import type { Engine } from './engine.ts';
 import { SAMPLE_RATE } from './engine/features.ts';
-import type { TranscribeOptions } from './engine/nano.ts';
+import type { TranscribeOptions, Transcript } from './engine/nano.ts';
 import type { Indicator } from './indicator.ts';
 import { Recorder } from './recorder.ts';
 import { join, Segmenter } from './segmenter.ts';
@@ -9,7 +9,7 @@ import { join, Segmenter } from './segmenter.ts';
 export class Dictation {
 	readonly audio: Float32Array[] = [];
 	private samples = 0;
-	private readonly pieces: Promise<string>[] = [];
+	private readonly pieces: Promise<Transcript>[] = [];
 	private readonly recorder = new Recorder();
 	private readonly segmenter = new Segmenter((audio) => {
 		const piece = this.transcribe(audio);
@@ -26,13 +26,13 @@ export class Dictation {
 		this.indicator = indicator;
 	}
 
-	async start(): Promise<void> {
+	async start(onLost: () => void): Promise<void> {
 		const recording = this.recorder.start((samples) => {
 			this.audio.push(samples);
 			this.samples += samples.length;
 			this.indicator.setSeconds(this.samples / SAMPLE_RATE);
 			this.segmenter.push(samples);
-		});
+		}, onLost);
 		this.engine.load().catch(() => {}); // Loads while the user is speaking. finish() reports a failure.
 		await recording;
 		this.indicator.start();
@@ -55,8 +55,11 @@ export class Dictation {
 		void this.recorder.stop();
 	}
 
-	private async transcribe(audio: Float32Array): Promise<string> {
-		await this.engine.load();
-		return this.engine.request('transcribe', { audio, options: this.options });
+	private async transcribe(audio: Float32Array): Promise<Transcript> {
+		const attempt = async () => {
+			await this.engine.load();
+			return this.engine.request('transcribe', { audio, options: this.options });
+		};
+		return attempt().catch(attempt); // An engine that crashed starts again from nothing, so a second try is worth it.
 	}
 }
