@@ -4,13 +4,12 @@
 
 ![A note in Obsidian during dictation. The text is in the note, and the status bar shows a red dot and the time.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/obsidian.png)
 
-## Get started
+## How to use
 
-1. In Obsidian, go to **Settings → Community plugins → Browse**, search for **Offline Dictation**, then install and enable it.
-2. Open the plugin's settings and press **Open** next to **First-time setup**. Download the speech model, then turn on your shortcut.
-3. Start talking: swipe down on a note on your phone, or press Alt+Q on your computer (Option+Q on a Mac). Do the same to stop.
+1. **Set up once:** in the plugin's settings, open **First-time setup**. Download the speech model and turn on your shortcut.
+2. **Dictate:** swipe down on a note on your phone, or press Alt+Q on your computer (Option+Q on a Mac). Talk, then do the same to stop.
 
-That's it. Your text appears at the cursor, or at the end of a note you have just opened.
+Your text appears at the cursor, or at the end of a note you have just opened.
 
 ## Good to know
 
