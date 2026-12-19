@@ -2,7 +2,7 @@
 
 **Talk, and your words appear in your note.** Free, private and offline: no account, no API key, no cloud. A local alternative to Whisper.
 
-![Swipe down on a note and talk. Swipe again to stop, and the text is in your note.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/screenshot.png)
+![A note in Obsidian during dictation. The text is in the note, and the status bar shows a red dot and the time.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/screenshot.png)
 
 ## Get started
 
