@@ -1,6 +1,8 @@
 # Offline Dictation
 
-**Talk, and your words appear in your note.** Free and private: no account, no API key, no cloud. An alternative to Whisper that runs entirely on your own phone or computer.
+**Talk, and your words appear in your note.** Free, private and offline: no account, no API key, no cloud. A local alternative to Whisper.
+
+![Swipe down on a note and talk. Swipe again to stop, and the text is in your note.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/screenshot.png)
 
 ## Get started
 
@@ -12,18 +14,18 @@ That's it. Your text appears at the cursor, or at the end of a note you have jus
 
 ## Good to know
 
-- **Works everywhere:** iPhone, iPad, Android, Windows, Mac and Linux.
+- **Phone and computer:** iPhone, iPad, Android, Windows, Mac and Linux.
 - **14 languages:** English, Arabic, Chinese, Dutch, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
-- **Private:** your voice never leaves your device. The plugin goes online once, to download the speech model (256 MB) from Hugging Face. The model is kept in Obsidian's own storage on each device, outside your vault, so it never syncs.
+- **Private:** your voice never leaves your device. The plugin goes online once, to download the speech model (256 MB) from Hugging Face. The model stays outside your vault, so it never syncs.
 - **Uninstalling?** Press **Remove** next to **Speech model** in the settings first, to free up the space.
 
 ## How it works
 
 A 450-million-parameter speech model runs inside the plugin itself, even on an iPhone 13.
 
-- **It fits on a phone.** The model goes from storage straight into the speech engine, piece by piece, so it never takes up memory twice.
-- **It keeps up with you.** The model hears at most 35 seconds at a time and remembers nothing in between. So the plugin transcribes overlapping pieces while you talk. The model also says when each word was spoken, so one piece hands over to the next exactly between two words, in every language. When you stop, only the last few seconds are left to do.
-- **It uses what your device has.** Graphics processor, several processor cores, or just one: the plugin uses what is there.
+- **It fits on a phone.** The model goes from storage into the speech engine piece by piece, so it never takes up memory twice.
+- **It keeps up with you.** It transcribes overlapping pieces while you talk. The model says when each word was spoken, so the pieces join exactly between two words. When you stop, only the last few seconds are left to do.
+- **It uses what your device has:** the graphics processor, several processor cores, or just one.
 
 ---
 

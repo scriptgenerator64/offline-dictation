@@ -3,7 +3,7 @@
 	"name": "Offline Dictation",
 	"version": "0.3.0",
 	"minAppVersion": "1.8.7",
-	"description": "Dictate notes with local, offline speech to text on desktop and mobile. Your voice is transcribed on your device, with no account, API key or cloud. A private alternative to Whisper voice transcription.",
+	"description": "Private, offline speech to text on desktop and mobile. A local alternative to Whisper transcription.",
 	"author": "scriptgenerator64",
 	"authorUrl": "https://github.com/scriptgenerator64",
 	"isDesktopOnly": false
