@@ -1,0 +1,46 @@
+.offline-dictation-indicator {
+	gap: var(--size-4-1);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.offline-dictation-floating {
+	position: fixed;
+	top: calc(var(--safe-area-inset-top, 0px) + 56px);
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: var(--layer-notice);
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-4);
+	border-radius: 999px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: var(--shadow-s);
+	font-size: var(--font-ui-small);
+}
+
+.offline-dictation-icon {
+	--icon-size: var(--icon-xs);
+	display: flex;
+	color: var(--text-error);
+}
+
+.is-transcribing .offline-dictation-icon {
+	color: var(--text-accent);
+}
+
+.offline-dictation-done {
+	display: flex;
+	color: var(--text-success);
+}
+
+.offline-dictation-progress {
+	margin: var(--size-4-2) 0 var(--size-4-1);
+	font-variant-numeric: tabular-nums;
+}
+
+.offline-dictation-heard {
+	color: var(--text-normal);
+}

@@ -1,0 +1,45 @@
+import { keepAwake } from './awake.ts';
+import { SAMPLE_RATE } from './engine/features.ts';
+
+const WORKLET = `registerProcessor('capture', class extends AudioWorkletProcessor {
+	process([input]) {
+		if (input[0]) this.port.postMessage(input[0].slice());
+		return true;
+	}
+});`;
+
+/** Microphone capture as mono 16 kHz samples. */
+export class Recorder {
+	private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE });
+	private stream: MediaStream | undefined;
+	private allowSleep: (() => void) | undefined;
+
+	async start(onAudio: (samples: Float32Array) => void): Promise<void> {
+		try {
+			this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false } });
+			const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+			await this.context.audioWorklet.addModule(url);
+			URL.revokeObjectURL(url);
+			const capture = new AudioWorkletNode(this.context, 'capture', { channelCount: 1, channelCountMode: 'explicit' });
+			capture.port.onmessage = ({ data }: MessageEvent<Float32Array>) => onAudio(data);
+			this.context.createMediaStreamSource(this.stream).connect(capture);
+			capture.connect(this.context.destination); // Silent, but Safari only runs nodes that lead somewhere.
+			void this.context.resume();
+		} catch (error) {
+			this.close();
+			throw error;
+		}
+		this.allowSleep = keepAwake();
+	}
+
+	async stop(): Promise<void> {
+		await new Promise((resolve) => window.setTimeout(resolve, 200)); // People stop on their last syllable.
+		this.close();
+	}
+
+	private close(): void {
+		this.stream?.getTracks().forEach((track) => track.stop());
+		this.allowSleep?.();
+		void this.context.close();
+	}
+}
