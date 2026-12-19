@@ -2,7 +2,7 @@
 
 **Like Whisper, but it runs on your own phone or computer.** Talk, and your words appear in your note. Free and private: no account, no API key, no cloud.
 
-![Demo: Alt+Q is pressed and a sentence is spoken. Alt+Q is pressed again, and a second later the sentence is in the note, punctuated and without the “um”.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/offline-dictation.webp)
+![Demo: Alt+Q is pressed and a sentence is spoken. Alt+Q is pressed again, and a second later the sentence is in the note, punctuated and without the “um”.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/demo.webp)
 
 ## Why it exists
 
