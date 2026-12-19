@@ -7,8 +7,8 @@
 ## Get started
 
 1. In Obsidian, go to **Settings → Community plugins → Browse**, search for **Offline Dictation**, then install and enable it.
-2. Open the plugin's settings and press **Open** next to **First-time setup**. It downloads the speech model and sets your shortcut.
-3. Swipe down on a note (phone) or press Alt+Q (computer), speak, and do it again to stop.
+2. Open the plugin's settings and press **Open** next to **First-time setup**. Download the speech model, then turn on your shortcut.
+3. Start talking: swipe down on a note on your phone, or press Alt+Q on your computer (Option+Q on a Mac). Do the same to stop.
 
 That's it. Your text appears at the cursor, or at the end of a note you have just opened.
 
