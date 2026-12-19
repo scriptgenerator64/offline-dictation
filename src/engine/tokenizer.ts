@@ -1,4 +1,4 @@
-interface TokenizerJson {
+export interface TokenizerJson {
 	model: { vocab: Record<string, number> };
 	added_tokens: { id: number; content: string; special: boolean }[];
 }

@@ -6,7 +6,7 @@ import { gunzip } from '../gzip.ts';
 import { type Device, DOWNLOAD_BYTES, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from '../protocol.ts';
 import { type FileName, install, openLazily, removeAll } from './files.ts';
 import { Nano } from './nano.ts';
-import { Tokenizer } from './tokenizer.ts';
+import { Tokenizer, type TokenizerJson } from './tokenizer.ts';
 
 /**
  * ONNX Runtime reserves 4 GB of shared memory for its heap, which iPhones refuse
@@ -43,7 +43,7 @@ async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Devi
 
 async function load(runtime: ArrayBuffer): Promise<Requests['load']['result']> {
 	ort.env.wasm.wasmBinary = runtime;
-	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await unpack(tokenizerJson))));
+	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await unpack(tokenizerJson))) as TokenizerJson);
 	const start = async (device: Device) => {
 		const encoder = await open(encoderIndex, 'encoder_q4.onnx', device);
 		// The decoder takes many tiny steps, which the CPU does faster than a round trip to the GPU.
