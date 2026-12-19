@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you see instead? Include the text of any message.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system
+      placeholder: iPhone 13, iOS 18.6
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of Obsidian and Offline Dictation
+      placeholder: Obsidian 1.12.7, Offline Dictation 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language you dictated in
+      description: Only if the text was wrong.
