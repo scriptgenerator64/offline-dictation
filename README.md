@@ -16,7 +16,7 @@ This plugin runs a compressed copy of that model right inside Obsidian, on your 
 
 ## How to use
 
-1. In the plugin's settings, open **First-time setup**. Download the speech model (256 MB, once) and turn on the shortcut.
+1. In the plugin's settings, open **First-time setup**. Download the speech model (256 MB, once per device) and turn on the shortcut.
 2. Open a note. Swipe down on your phone, or press **Alt+Q** on your computer, and talk.
 3. Do it again to stop. Your text is in the note.
 
