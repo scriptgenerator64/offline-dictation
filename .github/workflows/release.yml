@@ -14,6 +14,8 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.22.3
+      - name: The tag is the version in the manifest
+        run: test "$GITHUB_REF_NAME" = "$(jq -r .version manifest.json)"
       - run: npm ci && npm test && npm run build
       - uses: actions/attest@v4.2.2
         with:

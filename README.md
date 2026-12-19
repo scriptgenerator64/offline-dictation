@@ -4,6 +4,7 @@
 
 <p align="center">
 <a href="https://github.com/scriptgenerator64/offline-dictation/releases/latest"><img src="https://img.shields.io/github/v/release/scriptgenerator64/offline-dictation?style=flat-square&label=release&color=6a3df0" alt="Latest release"></a>
+<a href="https://github.com/scriptgenerator64/offline-dictation/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/scriptgenerator64/offline-dictation/check.yml?branch=main&style=flat-square&label=checks" alt="Checks"></a>
 <a href="https://github.com/scriptgenerator64/offline-dictation/blob/main/LICENSE"><img src="https://img.shields.io/github/license/scriptgenerator64/offline-dictation?style=flat-square&color=6a3df0" alt="MIT license"></a>
 </p>
 
@@ -45,4 +46,4 @@ Found a bug or have an idea? [Open an issue](https://github.com/scriptgenerator6
 
 ## Credits and license
 
-Offline Dictation is released under the [MIT license](https://github.com/scriptgenerator64/offline-dictation/blob/main/LICENSE). It is built on [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), its [ONNX version](https://huggingface.co/ryusei-46/cohere-transcribe-2-nano-ONNX) by ryusei-46 (Apache 2.0), and [ONNX Runtime](https://onnxruntime.ai) (MIT).
+Offline Dictation is released under the [MIT license](https://github.com/scriptgenerator64/offline-dictation/blob/main/LICENSE). It is built on [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), its [ONNX version](https://huggingface.co/ryusei-46/cohere-transcribe-2-nano-ONNX) by ryusei-46 (Apache 2.0), and [ONNX Runtime](https://onnxruntime.ai) (MIT). See the [third-party notices](https://github.com/scriptgenerator64/offline-dictation/blob/main/THIRD_PARTY_NOTICES.md).
