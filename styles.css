@@ -18,7 +18,3 @@
 	margin-bottom: var(--size-4-2);
 	font-variant-numeric: tabular-nums;
 }
-
-.offline-dictation-heard {
-	color: var(--text-normal);
-}

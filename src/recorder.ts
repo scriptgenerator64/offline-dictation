@@ -12,6 +12,7 @@ const WORKLET = `registerProcessor('capture', class extends AudioWorkletProcesso
 export class Recorder {
 	private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE });
 	private stream: MediaStream | undefined;
+	private capture: AudioWorkletNode | undefined;
 	private allowSleep: (() => void) | undefined;
 
 	/** `onLost` is called when the microphone goes away, as when a headset is unplugged. */
@@ -22,7 +23,7 @@ export class Recorder {
 			const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
 			await this.context.audioWorklet.addModule(url);
 			URL.revokeObjectURL(url);
-			const capture = new AudioWorkletNode(this.context, 'capture', { channelCount: 1, channelCountMode: 'explicit' });
+			const capture = (this.capture = new AudioWorkletNode(this.context, 'capture', { channelCount: 1, channelCountMode: 'explicit' }));
 			capture.port.onmessage = ({ data }: MessageEvent<Float32Array>) => onAudio(data);
 			this.context.createMediaStreamSource(this.stream).connect(capture);
 			capture.connect(this.context.destination); // Silent, but Safari only runs nodes that lead somewhere.
@@ -40,6 +41,7 @@ export class Recorder {
 	}
 
 	private close(): void {
+		if (this.capture) this.capture.port.onmessage = null; // Sound that is still on its way would count as recording.
 		this.stream?.getTracks().forEach((track) => track.stop());
 		this.allowSleep?.();
 		void this.context.close();

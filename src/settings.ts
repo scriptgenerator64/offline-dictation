@@ -20,20 +20,20 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 
 	display(): void {
 		const { containerEl, plugin } = this;
-		const { installed, tried } = plugin.device;
+		const { installed } = plugin;
 		containerEl.empty();
 
 		new Setting(containerEl)
 			.setName('First-time setup')
-			.setDesc('Download the speech model, try it, and set your shortcut.')
+			.setDesc('Download the speech model and set your shortcut.')
 			.addButton((button) => {
 				button.setButtonText('Open').onClick(() => new SetupModal(this.app, plugin, () => this.display()).open());
-				if (!installed || !tried) button.setCta();
+				if (!installed) button.setCta();
 			});
 
 		new Setting(containerEl)
 			.setName('Language')
-			.setDesc('Pick yours if short recordings come out in the wrong language.')
+			.setDesc('Choose yours if the wrong one gets detected.')
 			.addDropdown((dropdown) =>
 				dropdown
 					.addOption('auto', 'Detect automatically')
@@ -46,8 +46,8 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName('Clean up speech')
-			.setDesc('Leaves out filler words, repetitions and false starts.')
+			.setName('Remove filler words')
+			.setDesc('Leaves out “um”, repeated words and false starts.')
 			.addToggle((toggle) =>
 				toggle.setValue(plugin.settings.clean).onChange(async (value) => {
 					plugin.settings.clean = value;
@@ -58,7 +58,7 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 		if (installed) {
 			new Setting(containerEl)
 				.setName('Speech model')
-				.setDesc('Cohere Transcribe 2 Nano, 333 MB on this device.')
+				.setDesc('Cohere Transcribe 2 Nano, 333 MB. Remove it before you uninstall the plugin.')
 				.addButton((button) =>
 					button.setButtonText('Remove').onClick(async () => {
 						await plugin.removeModel();
