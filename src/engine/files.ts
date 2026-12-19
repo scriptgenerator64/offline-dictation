@@ -65,7 +65,7 @@ async function download(dir: FileSystemDirectoryHandle, name: FileName, onBytes:
 				failures = 0;
 			} catch (error) {
 				if (++failures === 5) throw error;
-				await new Promise((resolve) => setTimeout(resolve, 2000));
+				await new Promise((resolve) => self.setTimeout(resolve, 2000));
 			}
 		}
 	} finally {
@@ -77,7 +77,7 @@ async function download(dir: FileSystemDirectoryHandle, name: FileName, onBytes:
 async function fetchPart(url: string, onProgress: (done: number) => void): Promise<ArrayBuffer> {
 	const connection = new AbortController();
 	const stalled = () => connection.abort(new Error('The connection went silent'));
-	let timer = setTimeout(stalled, STALLED_MS);
+	let timer = self.setTimeout(stalled, STALLED_MS);
 	try {
 		const response = await fetch(url, { signal: connection.signal });
 		if (!response.ok || !response.body) throw new Error(`The server answered ${response.status}`);
@@ -85,8 +85,8 @@ async function fetchPart(url: string, onProgress: (done: number) => void): Promi
 		let received = 0;
 		const watch = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
 			transform(chunk, controller) {
-				clearTimeout(timer);
-				timer = setTimeout(stalled, STALLED_MS);
+				self.clearTimeout(timer);
+				timer = self.setTimeout(stalled, STALLED_MS);
 				received += chunk.length;
 				onProgress(received / length);
 				controller.enqueue(chunk);
@@ -94,7 +94,7 @@ async function fetchPart(url: string, onProgress: (done: number) => void): Promi
 		});
 		return await gunzip(response.body.pipeThrough(watch)); // Fails if the part is incomplete or damaged.
 	} finally {
-		clearTimeout(timer);
+		self.clearTimeout(timer);
 	}
 }
 

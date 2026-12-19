@@ -1,4 +1,4 @@
-import { type App, PluginSettingTab, Setting } from 'obsidian';
+import { type App, PluginSettingTab, requireApiVersion, Setting, type SettingDefinitionRender } from 'obsidian';
 import { type Language, LANGUAGES } from './engine/nano.ts';
 import type OfflineDictation from './main.ts';
 import { SetupModal } from './setup.ts';
@@ -10,6 +10,13 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { language: 'auto', clean: true };
 
+interface Row extends SettingDefinitionRender {
+	desc: string;
+	visible?: () => boolean;
+	/** Returns nothing, because Obsidian would call it as a clean-up. */
+	render: (setting: Setting) => undefined;
+}
+
 export class OfflineDictationSettingTab extends PluginSettingTab {
 	private readonly plugin: OfflineDictation;
 
@@ -18,53 +25,74 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	getSettingDefinitions(): Row[] {
+		const { plugin } = this;
+		return [
+			{
+				name: 'First-time setup',
+				desc: 'Download the speech model and set your shortcut.',
+				render: (setting) => {
+					setting.addButton((button) => {
+						button.setButtonText('Open').onClick(() => new SetupModal(this.app, plugin, () => this.refresh()).open());
+						if (!plugin.installed) button.setCta();
+					});
+				},
+			},
+			{
+				name: 'Language',
+				desc: 'Choose yours if the wrong one gets detected.',
+				render: (setting) => {
+					setting.addDropdown((dropdown) =>
+						dropdown
+							.addOption('auto', 'Detect automatically')
+							.addOptions(LANGUAGES)
+							.setValue(plugin.settings.language)
+							.onChange(async (value) => {
+								plugin.settings.language = value as Language;
+								await plugin.saveData(plugin.settings);
+							}),
+					);
+				},
+			},
+			{
+				name: 'Remove filler words',
+				desc: 'Leaves out “um”, repeated words and false starts.',
+				render: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(plugin.settings.clean).onChange(async (value) => {
+							plugin.settings.clean = value;
+							await plugin.saveData(plugin.settings);
+						}),
+					);
+				},
+			},
+			{
+				name: 'Speech model',
+				desc: 'Cohere Transcribe 2 Nano, 333 MB. Remove it before you uninstall the plugin.',
+				visible: () => plugin.installed,
+				render: (setting) => {
+					setting.addButton((button) =>
+						button.setButtonText('Remove').onClick(async () => {
+							await plugin.removeModel();
+							this.refresh();
+						}),
+					);
+				},
+			},
+		];
+	}
+
+	/** Obsidian draws the rows itself from 1.13 on. This does it for older versions. */
 	display(): void {
-		const { containerEl, plugin } = this;
-		const { installed } = plugin;
-		containerEl.empty();
-
-		new Setting(containerEl)
-			.setName('First-time setup')
-			.setDesc('Download the speech model and set your shortcut.')
-			.addButton((button) => {
-				button.setButtonText('Open').onClick(() => new SetupModal(this.app, plugin, () => this.display()).open());
-				if (!installed) button.setCta();
-			});
-
-		new Setting(containerEl)
-			.setName('Language')
-			.setDesc('Choose yours if the wrong one gets detected.')
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption('auto', 'Detect automatically')
-					.addOptions(LANGUAGES)
-					.setValue(plugin.settings.language)
-					.onChange(async (value) => {
-						plugin.settings.language = value as Language;
-						await plugin.saveData(plugin.settings);
-					}),
-			);
-
-		new Setting(containerEl)
-			.setName('Remove filler words')
-			.setDesc('Leaves out “um”, repeated words and false starts.')
-			.addToggle((toggle) =>
-				toggle.setValue(plugin.settings.clean).onChange(async (value) => {
-					plugin.settings.clean = value;
-					await plugin.saveData(plugin.settings);
-				}),
-			);
-
-		if (installed) {
-			new Setting(containerEl)
-				.setName('Speech model')
-				.setDesc('Cohere Transcribe 2 Nano, 333 MB. Remove it before you uninstall the plugin.')
-				.addButton((button) =>
-					button.setButtonText('Remove').onClick(async () => {
-						await plugin.removeModel();
-						this.display();
-					}),
-				);
+		this.containerEl.empty();
+		for (const { name, desc, visible, render } of this.getSettingDefinitions()) {
+			if (visible?.() === false) continue;
+			render(new Setting(this.containerEl).setName(name).setDesc(desc));
 		}
+	}
+
+	private refresh(): void {
+		if (requireApiVersion('1.13.0')) this.update();
+		else this.display();
 	}
 }
