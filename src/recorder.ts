@@ -10,7 +10,8 @@ const WORKLET = `registerProcessor('capture', class extends AudioWorkletProcesso
 
 /** Microphone capture as mono 16 kHz samples. */
 export class Recorder {
-	private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE });
+	// The speakers set the pace by default, so a recording would stop whenever they stall. iPhones ignore `sinkId`.
+	private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE, sinkId: { type: 'none' } });
 	private stream: MediaStream | undefined;
 	private capture: AudioWorkletNode | undefined;
 	private allowSleep: (() => void) | undefined;

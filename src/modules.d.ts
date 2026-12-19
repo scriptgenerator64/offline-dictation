@@ -23,3 +23,8 @@ interface FileSystemSyncAccessHandle {
 interface FileSystemFileHandle {
 	createSyncAccessHandle(options?: { mode?: 'read-only' }): Promise<FileSystemSyncAccessHandle>;
 }
+
+// Also missing there.
+interface AudioContextOptions {
+	sinkId?: { type: 'none' };
+}
