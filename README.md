@@ -21,7 +21,7 @@ That's it. Your text appears at the cursor.
 
 A 456-million-parameter speech model runs inside the plugin itself, even on an iPhone 13.
 
-- **It fits on a phone.** The model streams from storage straight into the speech engine, instead of being loaded into memory first.
+- **It fits on a phone.** The model goes from storage straight into the speech engine, piece by piece, so it never takes up memory twice.
 - **It keeps up with you.** Speech is transcribed while you talk, so when you stop, only the last few seconds are left to do.
 - **It uses what your device has.** Graphics processor, several processor cores, or just one: the plugin picks the fastest available.
 
