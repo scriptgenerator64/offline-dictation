@@ -29,6 +29,6 @@ This plugin runs a compressed copy of that model right inside Obsidian, on your 
 
 ## Open source
 
-[MIT license](https://github.com/scriptgenerator64/offline-dictation/blob/main/LICENSE). Built on [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), its [ONNX version](https://huggingface.co/ryusei-46/cohere-transcribe-2-nano-ONNX) by ryusei-46, and [ONNX Runtime](https://onnxruntime.ai) ([notices](https://github.com/scriptgenerator64/offline-dictation/blob/main/THIRD_PARTY_NOTICES.md)).
+MIT license. Built on Cohere Transcribe 2 Nano, its ONNX version by ryusei-46, and ONNX Runtime ([credits](https://github.com/scriptgenerator64/offline-dictation/blob/main/THIRD_PARTY_NOTICES.md)).
 
-Found a bug? [Report it](https://github.com/scriptgenerator64/offline-dictation/issues/new/choose). [Pull requests](https://github.com/scriptgenerator64/offline-dictation/blob/main/CONTRIBUTING.md) are welcome.
+Found a bug? [Report it](https://github.com/scriptgenerator64/offline-dictation/issues/new/choose). Pull requests are welcome.
