@@ -17,6 +17,14 @@ That's it. Your text appears at the cursor.
 - **Private:** your voice never leaves your device. The plugin goes online once, to download the speech model (256 MB) from Hugging Face.
 - **Uninstalling?** Press **Remove** next to **Speech model** in the settings first, to free up the space.
 
+## How it works
+
+A 456-million-parameter speech model runs inside the plugin itself, even on an iPhone 13.
+
+- **It fits on a phone.** The model streams from storage straight into the speech engine, instead of being loaded into memory first.
+- **It keeps up with you.** Speech is transcribed while you talk, so when you stop, only the last few seconds are left to do.
+- **It uses what your device has.** Graphics processor, several processor cores, or just one: the plugin picks the fastest available.
+
 ---
 
 Built on [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), its [ONNX version](https://huggingface.co/ryusei-46/cohere-transcribe-2-nano-ONNX) by ryusei-46 (Apache 2.0), and [ONNX Runtime](https://onnxruntime.ai) (MIT).
