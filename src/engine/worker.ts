@@ -3,7 +3,7 @@ import decoderIndex from '../../assets/decoder_int8.index.gz';
 import encoderIndex from '../../assets/encoder_q4.index.gz';
 import tokenizerJson from '../../assets/tokenizer.json.gz';
 import { gunzip } from '../gzip.ts';
-import { type Device, DOWNLOAD_BYTES, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from '../protocol.ts';
+import { DOWNLOAD_BYTES, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from '../protocol.ts';
 import { type FileName, install, openLazily, removeAll } from './files.ts';
 import { Nano } from './nano.ts';
 import { Tokenizer, type TokenizerJson } from './tokenizer.ts';
@@ -24,6 +24,8 @@ WebAssembly.Memory = class extends NativeMemory {
 // Half the cores leaves the rest to Obsidian and to the recording.
 ort.env.wasm.numThreads = typeof SharedArrayBuffer === 'undefined' ? 1 : Math.min(8, Math.ceil(navigator.hardwareConcurrency / 2));
 
+type Device = 'gpu' | 'cpu';
+
 let nano: Nano | undefined;
 
 const unpack = (asset: Uint8Array<ArrayBuffer>) => gunzip(new Blob([asset]).stream());
@@ -41,7 +43,7 @@ async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Devi
 	}
 }
 
-async function load(runtime: ArrayBuffer): Promise<Requests['load']['result']> {
+async function load(runtime: ArrayBuffer): Promise<void> {
 	ort.env.wasm.wasmBinary = runtime;
 	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await unpack(tokenizerJson))) as TokenizerJson);
 	const start = async (device: Device) => {
@@ -51,7 +53,6 @@ async function load(runtime: ArrayBuffer): Promise<Requests['load']['result']> {
 		nano = new Nano(ort.Tensor, encoder, decoder, tokenizer);
 		// Compiles the GPU shaders, and proves that the device works before we rely on it.
 		if (device === 'gpu') await nano.transcribe(new Float32Array(16000), { language: 'en', style: 'clean' });
-		return { device };
 	};
 	const gpu = await navigator.gpu?.requestAdapter();
 	return gpu ? start('gpu').catch(() => start('cpu')) : start('cpu');

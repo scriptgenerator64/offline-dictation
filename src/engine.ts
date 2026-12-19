@@ -10,7 +10,7 @@ export class Engine {
 	onDownload: (bytes: number) => void = () => {};
 	private worker: Worker | undefined;
 	private url = '';
-	private loading: Promise<Requests['load']['result']> | undefined;
+	private loading: Promise<void> | undefined;
 	private readonly pending = new Map<number, Pending>();
 	private nextId = 0;
 
@@ -24,7 +24,7 @@ export class Engine {
 	}
 
 	/** Loads the model, or returns the load that is already under way or done. */
-	load(): Promise<Requests['load']['result']> {
+	load(): Promise<void> {
 		this.loading ??= unpackRuntime()
 			.then((wasm) => this.request('load', wasm, [wasm]))
 			.catch((error) => {

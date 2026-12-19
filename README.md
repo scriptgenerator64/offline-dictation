@@ -5,7 +5,7 @@
 ## Get started
 
 1. In Obsidian, go to **Settings → Community plugins → Browse**, search for **Offline Dictation**, then install and enable it.
-2. Open its settings and press **First-time setup**. It downloads the speech model, lets you try it, and sets your shortcut.
+2. Open the plugin's settings and press **Open** next to **First-time setup**. It downloads the speech model, lets you try it, and sets your shortcut.
 3. Swipe down on a note (phone) or press your hotkey (computer), speak, and do it again to stop.
 
 That's it. Your text appears at the cursor.
@@ -22,7 +22,7 @@ That's it. Your text appears at the cursor.
 A 456-million-parameter speech model runs inside the plugin itself, even on an iPhone 13.
 
 - **It fits on a phone.** The model goes from storage straight into the speech engine, piece by piece, so it never takes up memory twice.
-- **It keeps up with you.** Speech is transcribed while you talk, so when you stop, only the last few seconds are left to do.
+- **It keeps up with you.** The model hears at most 35 seconds at a time and remembers nothing in between. So the plugin transcribes overlapping pieces while you talk, and joins them the way DNA is assembled from overlapping reads. When you stop, only the last few seconds are left to do.
 - **It uses what your device has.** Graphics processor, several processor cores, or just one: the plugin picks the fastest available.
 
 ---

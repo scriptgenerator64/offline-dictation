@@ -47,35 +47,25 @@ export class SetupModal extends Modal {
 		else this.hotkeyStep();
 	}
 
-	/** The first two steps are done, which makes the shortcut the next thing to do. */
-	private get tried(): boolean {
-		return this.plugin.device.installed && this.plugin.device.lastRun !== undefined;
-	}
-
 	private step(name: string, done: boolean): Setting {
 		const setting = new Setting(this.contentEl).setName(name);
-		if (done) setIcon(setting.controlEl.createSpan({ cls: 'offline-dictation-done', attr: { 'aria-label': 'Done' } }), 'check');
+		if (done) setIcon(setting.nameEl.createSpan({ cls: 'offline-dictation-done', attr: { 'aria-label': 'Done' } }), 'check');
 		return setting;
 	}
 
 	private downloadStep(): void {
 		const { plugin } = this;
 		const { running, bytes, error } = plugin.download;
-		const step = this.step('1. Download the speech model', plugin.device.installed);
-		if (plugin.device.installed) {
-			step.setDesc('Dictation now works offline on this device.');
-		} else if (running) {
-			step.setDesc('Keep Obsidian open. If the connection drops, the download carries on from where it stopped.');
+		const step = this.step('Download the speech model', plugin.device.installed);
+		if (plugin.device.installed) return;
+		if (running) {
+			step.setDesc('Keep Obsidian open.');
 			const text = step.descEl.createDiv({ cls: 'offline-dictation-progress' });
 			this.progress = { bar: new ProgressBarComponent(step.descEl), text, from: undefined };
 			this.showProgress();
 		} else {
 			const size = megabytes(DOWNLOAD_BYTES);
-			step.setDesc(
-				error
-					? `Stopped at ${megabytes(bytes)} of ${size} MB: ${error}. It carries on from where it stopped.`
-					: `${size} MB, once on each device. After that your voice is transcribed here and never leaves the device.`,
-			);
+			step.setDesc(error ? `Stopped at ${megabytes(bytes)} of ${size} MB: ${error}.` : `${size} MB, once on each device. Your voice never leaves it.`);
 			step.addButton((button) =>
 				button
 					.setButtonText(error ? 'Continue' : 'Download')
@@ -91,8 +81,8 @@ export class SetupModal extends Modal {
 		const now = performance.now();
 		const from = (this.progress.from ??= { time: now, bytes });
 		const seconds = (now - from.time) / 1000;
-		const minutesLeft = (DOWNLOAD_BYTES - bytes) / ((bytes - from.bytes) / seconds) / 60;
-		const left = seconds < 5 || !Number.isFinite(minutesLeft) ? '' : minutesLeft < 1 ? ' · less than a minute left' : ` · about ${Math.round(minutesLeft)} min left`;
+		const minutesLeft = Math.ceil((DOWNLOAD_BYTES - bytes) / ((bytes - from.bytes) / seconds) / 60);
+		const left = seconds < 5 || !Number.isFinite(minutesLeft) ? '' : `, ${minutesLeft} min left`;
 		this.progress.text.setText(`${megabytes(bytes)} of ${megabytes(DOWNLOAD_BYTES)} MB${left}`);
 		this.progress.bar.setValue((bytes / DOWNLOAD_BYTES) * 100);
 	}
@@ -100,60 +90,47 @@ export class SetupModal extends Modal {
 	private tryStep(): void {
 		const { plugin } = this;
 		const { state } = plugin;
-		const { installed, lastRun } = plugin.device;
-		const step = this.step('2. Try it', lastRun !== undefined);
-		if (state === 'recording') {
-			step.setDesc('Recording. Say a sentence, then stop.');
-		} else if (this.heard) {
-			step.setDesc(
-				createFragment((fragment) => {
-					fragment.createDiv({ cls: 'offline-dictation-heard', text: `“${this.heard}”` });
-					fragment.createDiv({ text: lastRun });
-				}),
-			);
-		} else {
-			step.setDesc('Record a sentence to check the microphone and see how fast this device is. Nothing is written to your notes.');
-		}
+		const { installed, tried } = plugin.device;
+		const step = this.step('Try it', tried);
+		if (state === 'recording') step.setDesc('Listening…');
+		else if (this.heard) step.descEl.createDiv({ cls: 'offline-dictation-heard', text: `“${this.heard}”` });
+		else step.setDesc('Say a sentence. It appears here, not in your notes.');
 		step.addButton((button) => {
 			button
-				.setButtonText(state === 'recording' ? 'Stop' : state === 'working' ? 'One moment…' : this.heard ? 'Record again' : 'Record')
+				.setButtonText(state === 'recording' ? 'Stop' : state === 'working' ? 'One moment…' : tried ? 'Try again' : 'Record')
 				.setDisabled(!installed || state === 'working')
 				.onClick(() => void plugin.toggle((text) => (this.heard = text)));
-			if (state === 'recording') button.setWarning();
-			else if (installed && !lastRun) button.setCta();
+			if (installed && !tried) button.setCta();
 		});
 	}
 
 	private swipeStep(): void {
 		const { vault } = this.app as Internals;
 		const done = vault.getConfig('mobilePullAction') === COMMAND;
-		const step = this.step('3. Swipe down to record', done);
-		if (done) {
-			step.setDesc('Pull down on a note to start recording, and again to stop. To change it, go to Settings → Mobile.');
-		} else {
-			step.setDesc('Makes pulling down on a note start and stop a recording. It replaces the current pull-down action.');
-			step.addButton((button) => {
-				button.setButtonText('Turn on').onClick(() => {
-					vault.setConfig('mobilePullAction', COMMAND);
-					this.render();
-				});
-				if (this.tried) button.setCta();
+		const step = this.step('Swipe down to dictate', done);
+		step.setDesc(`Swipe down on a note to start, and again to stop.${done ? '' : ' This replaces the current pull-down action.'}`);
+		if (done) return;
+		step.addButton((button) => {
+			button.setButtonText('Turn on').onClick(() => {
+				vault.setConfig('mobilePullAction', COMMAND);
+				this.render();
 			});
-		}
+			if (this.plugin.device.tried) button.setCta();
+		});
 	}
 
 	private hotkeyStep(): void {
 		const { hotkeyManager, setting } = this.app as Internals;
 		const done = (hotkeyManager.getHotkeys(COMMAND) ?? []).length > 0;
-		const step = this.step('3. Set a hotkey', done);
-		step.setDesc('Choose a key for “Toggle recording”. The microphone icon in the ribbon does the same.');
+		const step = this.step('Set a hotkey', done);
+		step.setDesc('Press it to start, and again to stop.');
 		step.addButton((button) => {
-			button.setButtonText(done ? 'Change' : 'Set hotkey').onClick(() => {
+			button.setButtonText(done ? 'Change' : 'Choose').onClick(() => {
 				this.close();
 				setting.open();
 				setting.openTabById('hotkeys').setQuery('Offline Dictation');
 			});
-			if (!done && this.tried) button.setCta();
+			if (!done && this.plugin.device.tried) button.setCta();
 		});
 	}
 }

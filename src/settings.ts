@@ -20,24 +20,20 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 
 	display(): void {
 		const { containerEl, plugin } = this;
-		const { installed, lastRun } = plugin.device;
+		const { installed, tried } = plugin.device;
 		containerEl.empty();
 
 		new Setting(containerEl)
 			.setName('First-time setup')
-			.setDesc(
-				installed && lastRun
-					? 'Done on this device. Open it to test again or to change the shortcut.'
-					: 'Three steps: download the speech model, try it, and set the shortcut.',
-			)
+			.setDesc('Download the speech model, try it, and set your shortcut.')
 			.addButton((button) => {
 				button.setButtonText('Open').onClick(() => new SetupModal(this.app, plugin, () => this.display()).open());
-				if (!installed || !lastRun) button.setCta();
+				if (!installed || !tried) button.setCta();
 			});
 
 		new Setting(containerEl)
 			.setName('Language')
-			.setDesc('Choosing one is more accurate for recordings of a few seconds.')
+			.setDesc('Pick yours if short recordings come out in the wrong language.')
 			.addDropdown((dropdown) =>
 				dropdown
 					.addOption('auto', 'Detect automatically')
@@ -62,7 +58,7 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 		if (installed) {
 			new Setting(containerEl)
 				.setName('Speech model')
-				.setDesc('Cohere Transcribe 2 Nano, 333 MB. Stored on this device, outside the vault.')
+				.setDesc('Cohere Transcribe 2 Nano, 333 MB on this device.')
 				.addButton((button) =>
 					button.setButtonText('Remove').onClick(async () => {
 						await plugin.removeModel();

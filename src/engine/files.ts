@@ -4,7 +4,7 @@ import { gunzip } from '../gzip.ts';
  * The model's weights, downloaded once into the app's private storage (OPFS).
  * They stay out of the vault, so they are never synced. Runs in a worker only.
  */
-const MODEL = 'https://huggingface.co/coedsterm3/cohere-transcribe-2-nano-parts/resolve/main';
+const MODEL = 'https://huggingface.co/coedsterm3/cohere-transcribe-2-nano-parts/resolve/49375b009965d324d09312cde06f9b08237cb8b6';
 
 /** File sizes in bytes. */
 const FILES = { 'decoder_int8.onnx': 92517497, 'encoder_q4.onnx': 240120365 };

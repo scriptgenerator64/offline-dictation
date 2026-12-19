@@ -1,43 +1,56 @@
-import { Platform, type Plugin, setIcon } from 'obsidian';
+import { Notice, Platform, type Plugin } from 'obsidian';
 
-/** Shows that a recording is running: in the status bar, or floating on phones, which have none. Click it to stop. */
+/**
+ * A dot and the time: solid while recording, hollow while the last words are transcribed. Click it to stop.
+ * It sits in the status bar, or in one of Obsidian's own notices on phones and tablets, which have no status bar.
+ */
 export class Indicator {
 	private readonly el: HTMLElement;
-	private readonly label: HTMLElement;
+	private readonly dot: HTMLElement;
+	private readonly time: HTMLElement;
+	private readonly onClick: () => void;
+	private notice: Notice | undefined;
 	private text = '';
 
 	constructor(plugin: Plugin, onClick: () => void) {
-		this.el = Platform.isMobile ? document.body.createDiv({ cls: 'offline-dictation-floating' }) : plugin.addStatusBarItem();
+		this.onClick = onClick;
+		this.el = Platform.isMobile ? createDiv() : plugin.addStatusBarItem();
 		this.el.addClass('offline-dictation-indicator', 'mod-clickable');
 		this.el.setAttrs({ role: 'button', 'aria-label': 'Stop recording', 'data-tooltip-position': 'top' });
-		setIcon(this.el.createSpan({ cls: 'offline-dictation-icon' }), 'mic');
-		this.label = this.el.createSpan();
+		this.dot = this.el.createSpan({ cls: 'offline-dictation-dot' });
+		this.time = this.el.createSpan();
 		this.el.hide();
-		plugin.register(() => this.el.remove());
 		plugin.registerDomEvent(this.el, 'click', onClick);
 	}
 
 	start(): void {
-		this.el.removeClass('is-transcribing');
-		this.setText('0:00');
+		this.dot.removeClass('is-hollow');
+		this.setSeconds(0);
 		this.el.show();
+		if (!Platform.isMobile) return;
+		const content = createFragment();
+		content.append(this.el);
+		this.notice = new Notice(content, 0);
+		// Goes before Obsidian's own handler, which would hide the notice while the last words are still on their way.
+		const stop = (event: MouseEvent) => {
+			event.stopImmediatePropagation();
+			this.onClick();
+		};
+		this.notice.containerEl.addEventListener('click', stop, { capture: true });
 	}
 
 	/** Called many times a second. */
 	setSeconds(seconds: number): void {
-		this.setText(`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`);
+		const text = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+		if (text !== this.text) this.time.setText((this.text = text));
 	}
 
 	transcribing(): void {
-		this.el.addClass('is-transcribing');
-		this.setText('Transcribing…');
+		this.dot.addClass('is-hollow');
 	}
 
 	hide(): void {
-		this.el.hide();
-	}
-
-	private setText(text: string): void {
-		if (text !== this.text) this.label.setText((this.text = text));
+		if (this.notice) this.notice.hide();
+		else this.el.hide();
 	}
 }

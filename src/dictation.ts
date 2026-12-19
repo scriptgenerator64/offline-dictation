@@ -26,15 +26,11 @@ export class Dictation {
 		this.indicator = indicator;
 	}
 
-	get seconds(): number {
-		return this.samples / SAMPLE_RATE;
-	}
-
 	async start(): Promise<void> {
 		const recording = this.recorder.start((samples) => {
 			this.audio.push(samples);
 			this.samples += samples.length;
-			this.indicator.setSeconds(this.seconds);
+			this.indicator.setSeconds(this.samples / SAMPLE_RATE);
 			this.segmenter.push(samples);
 		});
 		this.engine.load().catch(() => {}); // Loads while the user is speaking. finish() reports a failure.

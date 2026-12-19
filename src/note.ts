@@ -1,5 +1,5 @@
 import { type App, type Editor, MarkdownView, type TFile } from 'obsidian';
-import { join } from './segmenter.ts';
+import { append } from './segmenter.ts';
 
 /** Where a transcript goes. Decided when the recording stops, as the user may move on while it finishes. */
 export interface Target {
@@ -19,7 +19,7 @@ export async function insert(app: App, { file, editor }: Target, text: string): 
 	if (editor && active?.editor === editor && (active.file ?? null) === file) {
 		const at = editor.getCursor('to');
 		const before = editor.getLine(at.line).slice(0, at.ch);
-		const added = join([before, text]).slice(before.length);
+		const added = append(before, text).slice(before.length);
 		editor.replaceRange(added, at);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(at) + added.length));
 		return;
