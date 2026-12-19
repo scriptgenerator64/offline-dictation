@@ -74,8 +74,13 @@ export function join(pieces: Transcript[]): string {
 		const seam = ((last?.seconds ?? 0) + (next?.seconds ?? before.seconds)) / 2;
 		const first = piece.words.find(({ seconds }) => starts + seconds >= seam);
 		if (!first) return text;
+		const offset = text.length - before.text.length;
+		const previous = piece.words[piece.words.indexOf(first) - 1];
+		// What stands between the two words comes from this piece if it heard both. The one before may have ended with a
+		// full stop only because nothing followed.
+		if (previous && last && last.seconds >= starts) return text.slice(0, offset + last.end) + piece.text.slice(previous.end);
 		const rest = piece.text.slice(first.at);
-		return next ? text.slice(0, text.length - before.text.length + next.at) + rest : text + gap(text, rest) + rest;
+		return next ? text.slice(0, offset + next.at) + rest : text + gap(text, rest) + rest;
 	}, '');
 }
 

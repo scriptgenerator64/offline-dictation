@@ -30,8 +30,8 @@ export interface TranscribeOptions {
 
 export interface Transcript {
 	text: string;
-	/** Where each word begins in the text, and when its middle was said. */
-	words: { at: number; seconds: number }[];
+	/** Where each word begins and ends in the text, and when its middle was said. */
+	words: { at: number; end: number; seconds: number }[];
 	/** Length of the audio. */
 	seconds: number;
 }
@@ -122,12 +122,12 @@ export class Nano {
 			const between = text.slice(end, index);
 			end = index + segment.length;
 			const opening = /[\p{Ps}\p{Pi}"¿¡]*$/u.exec(between)![0];
-			return { at: index - opening.length, classes: this.tokenizer.timingClasses(segment, index === 0 || /\s/.test(between)) };
+			return { at: index - opening.length, end, classes: this.tokenizer.timingClasses(segment, index === 0 || /\s/.test(between)) };
 		});
 		const frames = align(scores, this.tokenizer.timingClassCount, timed.flatMap(({ classes }) => classes));
-		return timed.flatMap(({ at, classes }) => {
+		return timed.flatMap(({ at, end, classes }) => {
 			const own = frames.splice(0, classes.length);
-			return own.length ? [{ at, seconds: ((own[0]! + own.at(-1)!) / 2 + 0.5) * FRAME_SECONDS }] : [];
+			return own.length ? [{ at, end, seconds: ((own[0]! + own.at(-1)!) / 2 + 0.5) * FRAME_SECONDS }] : [];
 		});
 	}
 }

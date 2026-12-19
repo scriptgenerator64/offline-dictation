@@ -41,7 +41,7 @@ function piece(seconds: number, timed: string, separator = ' '): Transcript {
 	for (const part of timed ? timed.split(' ') : []) {
 		const [word, at] = part.split('@') as [string, string];
 		if (text) text += separator;
-		words.push({ at: text.length, seconds: Number(at) });
+		words.push({ at: text.length, end: text.length + word.replace(/[.,，。]$/, '').length, seconds: Number(at) });
 		text += word;
 	}
 	return { text, words, seconds };
@@ -53,6 +53,11 @@ test('a sentence that was cut reads as one', () => {
 	const second = piece(9, 'Hulls@0.2 in@0.6 the@0.9 ground,@1.5 said@2.3 Glenn@2.8');
 	assert.equal(join([first, second]), 'These are deep holes in the ground, said Glenn');
 	assert.equal(join([piece(8, '天气@5 很好，@6.3 公园。@7.4', ''), piece(9, '很好，@0.3 公园@1.4 散步。@2.6', '')]), '天气很好，公园散步。');
+});
+
+test('a pause before the cut does not end the sentence', () => {
+	const first = piece(8, 'a@5 constant@5.6 temperature.@6.4');
+	assert.equal(join([first, piece(9, 'Temperature,@0.4 but@2.6 is@2.9')]), 'a constant temperature, but is');
 });
 
 test('words that were heard differently are not repeated', () => {
