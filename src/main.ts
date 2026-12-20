@@ -21,7 +21,7 @@ export default class OfflineDictation extends Plugin {
 	download = { running: false, bytes: 0, error: '' };
 	/** Tells the setup screen when the download starts or ends ('change'), and of its 'progress'. */
 	readonly events = new Events();
-	readonly engine = new Engine();
+	readonly engine = new Engine(this.app);
 	private indicator!: Indicator;
 	private dictation: Dictation | undefined;
 	private busy = false;
@@ -58,7 +58,7 @@ export default class OfflineDictation extends Plugin {
 	onunload(): void {
 		this.discard();
 		window.clearTimeout(this.idleTimer);
-		this.engine.close();
+		this.engine.turnOff();
 	}
 
 	/** Downloads the model, or continues a download that stopped. */

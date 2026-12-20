@@ -43,7 +43,7 @@ async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Devi
 	}
 }
 
-async function load(runtime: ArrayBuffer): Promise<void> {
+async function load({ runtime, gpu }: Requests['load']['params']): Promise<boolean> {
 	ort.env.wasm.wasmBinary = runtime;
 	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await unpack(tokenizerJson))) as TokenizerJson);
 	const start = async (device: Device) => {
@@ -54,8 +54,9 @@ async function load(runtime: ArrayBuffer): Promise<void> {
 		// Compiles the GPU shaders, and proves that the device works before we rely on it.
 		if (device === 'gpu') await nano.transcribe(new Float32Array(16000), { language: 'en', style: 'clean' });
 	};
-	const gpu = await navigator.gpu?.requestAdapter();
-	return gpu ? start('gpu').catch(() => start('cpu')) : start('cpu');
+	const adapter = gpu ? await navigator.gpu?.requestAdapter() : undefined;
+	await (adapter ? start('gpu').catch(() => start('cpu')) : start('cpu'));
+	return adapter === null;
 }
 
 const handlers: { [T in RequestType]: (params: Requests[T]['params']) => Promise<Requests[T]['result']> } = {

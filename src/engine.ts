@@ -1,7 +1,14 @@
 import workerSource from 'inline:./engine/worker.ts';
+import { apiVersion, type App } from 'obsidian';
 import runtime from 'runtime:wasm';
 import { gunzip } from './gzip.ts';
 import type { RequestMessage, Requests, RequestType, ResponseMessage } from './protocol.ts';
+
+/**
+ * Looking for a graphics processor can freeze the window for two seconds, only to find none.
+ * This remembers the version of Obsidian that found none, so that only a new version looks again.
+ */
+const NO_GPU = 'offline-dictation-no-gpu';
 
 type Pending = { resolve: (value: never) => void; reject: (error: Error) => void };
 
@@ -13,8 +20,15 @@ export class Engine {
 	private loading: Promise<void> | undefined;
 	private readonly pending = new Map<number, Pending>();
 	private nextId = 0;
+	private off = false;
+	private readonly app: App;
+
+	constructor(app: App) {
+		this.app = app;
+	}
 
 	request<T extends RequestType>(type: T, params: Requests[T]['params'], transfer: Transferable[] = []): Promise<Requests[T]['result']> {
+		if (this.off) return Promise.reject(new Error('The plugin was turned off'));
 		const worker = (this.worker ??= this.start());
 		const id = this.nextId++;
 		return new Promise((resolve, reject) => {
@@ -25,8 +39,12 @@ export class Engine {
 
 	/** Loads the model, or returns the load that is already under way or done. */
 	load(): Promise<void> {
+		const gpu = this.app.loadLocalStorage(NO_GPU) !== apiVersion;
 		this.loading ??= unpackRuntime()
-			.then((wasm) => this.request('load', wasm, [wasm]))
+			.then((wasm) => this.request('load', { runtime: wasm, gpu }, [wasm]))
+			.then((inVain) => {
+				if (inVain) this.app.saveLocalStorage(NO_GPU, apiVersion);
+			})
 			.catch((error) => {
 				this.loading = undefined;
 				throw error;
@@ -43,16 +61,21 @@ export class Engine {
 		this.pending.clear();
 	}
 
+	/** For when the plugin is turned off. Work that is still under way would start the engine again. */
+	turnOff(): void {
+		this.off = true;
+		this.close();
+	}
+
 	private start(): Worker {
 		// The address stays valid while the worker lives, as ONNX Runtime starts its threads from it.
 		this.url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
 		const worker = new Worker(this.url, { type: 'module' });
 		worker.onmessage = ({ data }: MessageEvent<ResponseMessage>) => {
 			if ('downloaded' in data) return this.onDownload(data.downloaded);
-			const request = this.pending.get(data.id);
+			if ('error' in data) return this.close(data.error); // It may stay broken, so the next request gets a new one.
+			this.pending.get(data.id)?.resolve(data.result as never);
 			this.pending.delete(data.id);
-			if ('error' in data) request?.reject(new Error(data.error));
-			else request?.resolve(data.result as never);
 		};
 		worker.onerror = (event) => this.close(`The speech engine crashed: ${event.message || 'unknown error'}`);
 		return worker;
