@@ -47,7 +47,7 @@ function write(editor: Editor, text: string): void {
 	const fence = from === start && line ? '\n' : '';
 	const { added, cursor } = fit(fence ? '' : line, content.slice(from).split('\n', 1)[0]!, text);
 	editor.replaceRange(fence + added, editor.offsetToPos(from));
-	editor.setCursor(editor.offsetToPos(from + fence.length + cursor));
+	editor.setCursor(editor.offsetToPos(from + fence.length + cursor - (inVimNormalMode(cm) ? 1 : 0)));
 }
 
 /** In a cell the text never gets a line of its own: a line break would end the table's row. */
@@ -55,16 +55,18 @@ function writeCell(cell: EditorView, text: string): void {
 	const { doc, selection } = cell.state;
 	const to = cursorEnd(cell, doc.toString(), selection.main.to);
 	const { added, cursor } = fit(doc.sliceString(0, to) || ' ', doc.sliceString(to), text);
-	cell.dispatch({ changes: { from: to, insert: added }, selection: { anchor: to + cursor } });
+	cell.dispatch({ changes: { from: to, insert: added }, selection: { anchor: to + cursor - (inVimNormalMode(cell) ? 1 : 0) } });
 }
 
-/**
- * In Vim's normal mode the cursor is on a character, not between two, so the text goes after that one, like Vim's "a".
- * Not at the start of a line, where the text gets a line of its own.
- */
-function cursorEnd(view: EditorView | undefined, content: string, at: number): number {
+/** There the cursor is on a character, not between two. After the text it goes on the last one, or the next text would split a word. */
+function inVimNormalMode(view: EditorView | undefined): boolean {
 	const vim = (view as { cm?: { state: { vim?: { insertMode: boolean; visualMode: boolean } } } } | undefined)?.cm?.state.vim;
-	if (!vim || vim.insertMode || vim.visualMode || !at || content[at - 1] === '\n' || content[at] === '\n') return at;
+	return !!vim && !vim.insertMode && !vim.visualMode;
+}
+
+/** In Vim's normal mode, after the character the cursor is on, like Vim's "a". Not at the start of a line, where the text gets a line of its own. */
+function cursorEnd(view: EditorView | undefined, content: string, at: number): number {
+	if (!inVimNormalMode(view) || !at || content[at - 1] === '\n' || content[at] === '\n') return at;
 	return at + (new Intl.Segmenter().segment(content.slice(at)).containing(0)?.segment.length ?? 0); // An emoji can be many characters.
 }
 
