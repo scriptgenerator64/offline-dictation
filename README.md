@@ -24,6 +24,8 @@ This plugin runs a compressed copy of that model right inside Obsidian, on your 
 
 - Your voice never leaves your device. The plugin goes online once, to download the speech model from Hugging Face.
 - It adds punctuation and drops the “um”.
+- On a phone, if you've scrolled down in the note, start the swipe in the empty space of the title bar. On the text, Obsidian takes it as scrolling.
+- If you sync plugins with Obsidian Sync Standard, install and update this one on each device yourself. Its main file is over that plan's 5 MB limit, so it doesn't sync.
 - It works on iPhone, iPad, Android, Windows, Mac and Linux.
 - It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
 
