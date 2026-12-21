@@ -12,7 +12,9 @@ const FILES = { 'decoder_int8.onnx': 92517497, 'encoder_q4.onnx': 240120365 };
 export type FileName = keyof typeof FILES;
 
 const NAMES = Object.keys(FILES) as FileName[];
-const TOTAL = NAMES.reduce((sum, name) => sum + FILES[name], 0);
+/** What the model takes on the device, and what its download transfers. */
+export const MODEL_BYTES = NAMES.reduce((sum, name) => sum + FILES[name], 0);
+export const DOWNLOAD_BYTES = 255770780;
 const FOLDER = 'offline-dictation';
 /** Each file is hosted in parts of this size, gzipped one by one. Made by scripts/make-model-parts.py. */
 const PART = 8 * 1024 * 1024;
@@ -44,13 +46,13 @@ export async function install(onProgress: (done: number) => void): Promise<void>
 	const dir = await folder();
 	let before = 0;
 	for (const name of NAMES) {
-		await download(dir, name, (bytes) => onProgress((before + bytes) / TOTAL));
+		await download(dir, name, (bytes) => onProgress((before + bytes) / MODEL_BYTES));
 		before += FILES[name];
 	}
 }
 
 /** Engines from before 2023 lack what the model needs, so it would download for nothing. */
-const TOO_OLD = 'This device is too old for the speech model. It needs iOS 16.4, a 2023 Android System WebView, or a newer Obsidian installer.';
+export const TOO_OLD = 'This device is too old for the speech model. It needs iOS 16.4, a 2023 Android System WebView, or a newer Obsidian installer.';
 
 /**
  * Phones drop connections whenever the app leaves the screen, so a download that stops
@@ -105,7 +107,7 @@ async function fetchPart(url: string, onProgress: (done: number) => void): Promi
 				controller.enqueue(chunk);
 			},
 		});
-		return await gunzip(response.body.pipeThrough(watch)); // Fails if the part is incomplete or damaged.
+		return await gunzip(response.body.pipeThrough(watch)).arrayBuffer(); // Fails if the part is incomplete or damaged.
 	} finally {
 		self.clearTimeout(timer);
 	}

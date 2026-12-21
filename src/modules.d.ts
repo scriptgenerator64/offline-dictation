@@ -17,7 +17,6 @@ interface FileSystemSyncAccessHandle {
 	write(buffer: ArrayBufferView, options?: { at?: number }): number;
 	getSize(): number;
 	truncate(size: number): void;
-	flush(): void;
 	close(): void;
 }
 interface FileSystemFileHandle {

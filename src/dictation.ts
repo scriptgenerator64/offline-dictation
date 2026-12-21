@@ -1,5 +1,5 @@
 import type { Engine } from './engine.ts';
-import { SAMPLE_RATE } from './engine/features.ts';
+import { SAMPLE_RATE } from './protocol.ts';
 import type { TranscribeOptions, Transcript } from './engine/nano.ts';
 import type { Indicator } from './indicator.ts';
 import { Recorder } from './recorder.ts';

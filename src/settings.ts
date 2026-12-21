@@ -1,5 +1,7 @@
 import { type App, PluginSettingTab, requireApiVersion, Setting, type SettingDefinitionRender } from 'obsidian';
-import { type Language, LANGUAGES } from './engine/nano.ts';
+import { MODEL_BYTES } from './engine/files.ts';
+import type { Language } from './engine/nano.ts';
+import { LANGUAGES } from './protocol.ts';
 import type OfflineDictation from './main.ts';
 import { SetupModal } from './setup.ts';
 
@@ -68,7 +70,7 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Speech model',
-				desc: 'Cohere Transcribe 2 Nano, 333 MB. Remove it before you uninstall the plugin.',
+				desc: `Cohere Transcribe 2 Nano. It takes ${Math.round(MODEL_BYTES / 1e6)} MB on this device. Remove it before you uninstall the plugin.`,
 				visible: () => plugin.installed,
 				render: (setting) => {
 					setting.addButton((button) =>

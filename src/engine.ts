@@ -9,12 +9,13 @@ import type { RequestMessage, Requests, RequestType, ResponseMessage } from './p
  * This remembers the version of Obsidian that found none, so that only a new version looks again.
  */
 const NO_GPU = 'offline-dictation-no-gpu';
+const CLOSED = 'The speech engine was closed';
 
 type Pending = { resolve: (value: never) => void; reject: (error: Error) => void };
 
 /** Owns the worker that holds the model. Closing it is the only way to give its memory back. */
 export class Engine {
-	onDownload: (bytes: number) => void = () => {};
+	onDownload: (done: number) => void = () => {};
 	private worker: Worker | undefined;
 	private url = '';
 	private loading: Promise<void> | undefined;
@@ -44,7 +45,7 @@ export class Engine {
 		const loading: Promise<void> = unpackRuntime()
 			.then((wasm) => {
 				// Closed while unpacking: a request now would start a new worker that nobody is waiting for.
-				if (this.loading !== loading) throw new Error('The speech engine was closed');
+				if (this.loading !== loading) throw new Error(CLOSED);
 				return this.request('load', { runtime: wasm, gpu }, [wasm]);
 			})
 			.then((inVain) => {
@@ -57,7 +58,7 @@ export class Engine {
 		return (this.loading = loading);
 	}
 
-	close(reason = 'The speech engine was closed'): void {
+	close(reason = CLOSED): void {
 		this.worker?.terminate();
 		URL.revokeObjectURL(this.url);
 		this.worker = undefined;
@@ -92,5 +93,5 @@ function unpackRuntime(): Promise<ArrayBuffer> {
 	const binary = atob(runtime());
 	const bytes = new Uint8Array(binary.length);
 	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return gunzip(new Blob([bytes]).stream());
+	return gunzip(bytes).arrayBuffer();
 }

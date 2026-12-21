@@ -3,7 +3,7 @@ import decoderIndex from '../../assets/decoder_int8.index.gz';
 import encoderIndex from '../../assets/encoder_q4.index.gz';
 import tokenizerJson from '../../assets/tokenizer.json.gz';
 import { gunzip } from '../gzip.ts';
-import { DOWNLOAD_BYTES, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from '../protocol.ts';
+import { messageOf, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from '../protocol.ts';
 import { type FileName, install, openLazily, removeAll } from './files.ts';
 import { Nano } from './nano.ts';
 import { Tokenizer, type TokenizerJson } from './tokenizer.ts';
@@ -28,13 +28,11 @@ type Device = 'gpu' | 'cpu';
 
 let nano: Nano | undefined;
 
-const unpack = (asset: Uint8Array<ArrayBuffer>) => gunzip(new Blob([asset]).stream());
-
 /** `index` is the model without its weights, which point into the downloaded file. */
 async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Device): Promise<ort.InferenceSession> {
 	const weights = await openLazily(name);
 	try {
-		return await ort.InferenceSession.create(new Uint8Array(await unpack(index)), {
+		return await ort.InferenceSession.create(new Uint8Array(await gunzip(index).arrayBuffer()), {
 			executionProviders: [device === 'gpu' ? 'webgpu' : 'wasm'],
 			externalData: [{ path: name, data: weights.data }],
 		});
@@ -45,7 +43,7 @@ async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Devi
 
 async function load({ runtime, gpu }: Requests['load']['params']): Promise<boolean> {
 	ort.env.wasm.wasmBinary = runtime;
-	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await unpack(tokenizerJson))) as TokenizerJson);
+	const tokenizer = new Tokenizer((await gunzip(tokenizerJson).json()) as TokenizerJson);
 	const start = async (device: Device) => {
 		const sessions: ort.InferenceSession[] = [];
 		try {
@@ -54,7 +52,7 @@ async function load({ runtime, gpu }: Requests['load']['params']): Promise<boole
 			sessions.push(await open(decoderIndex, 'decoder_int8.onnx', 'cpu'));
 			const candidate = new Nano(ort.Tensor, sessions[0]!, sessions[1]!, tokenizer);
 			// Compiles the GPU shaders, and proves that the device works before we rely on it.
-			if (device === 'gpu') await candidate.transcribe(new Float32Array(16000), { language: 'en', style: 'clean' });
+			if (device === 'gpu') await candidate.transcribe(new Float32Array(), { language: 'en', style: 'clean' });
 			nano = candidate;
 		} catch (error) {
 			await Promise.allSettled(sessions.map((session) => session.release())); // Or a failed GPU would keep its memory.
@@ -86,7 +84,7 @@ function reportDownload(): (done: number) => void {
 	return (done) => {
 		if (performance.now() - last < 250) return;
 		last = performance.now();
-		respond({ downloaded: done * DOWNLOAD_BYTES });
+		respond({ downloaded: done });
 	};
 }
 
@@ -97,7 +95,7 @@ const onRequest = ({ data: { id, type, params } }: MessageEvent<RequestMessage>)
 		try {
 			respond({ id, result: await (handlers[type] as (params: unknown) => Promise<unknown>)(params) });
 		} catch (error) {
-			respond({ id, error: error instanceof Error ? error.message : String(error) });
+			respond({ id, error: messageOf(error) });
 		}
 	});
 };

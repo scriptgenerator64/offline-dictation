@@ -1,5 +1,5 @@
 import { keepAwake } from './awake.ts';
-import { SAMPLE_RATE } from './engine/features.ts';
+import { SAMPLE_RATE } from './protocol.ts';
 
 const WORKLET = `registerProcessor('capture', class extends AudioWorkletProcessor {
 	process([input]) {
@@ -39,7 +39,7 @@ export class Recorder {
 	}
 
 	async stop(): Promise<void> {
-		await new Promise((resolve) => window.setTimeout(resolve, 200)); // People stop on their last syllable.
+		await sleep(200); // People stop on their last syllable.
 		this.close();
 	}
 

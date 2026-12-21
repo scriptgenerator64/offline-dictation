@@ -1,9 +1,9 @@
 import { type App, type EventRef, type Hotkey, Modal, Platform, ProgressBarComponent, Setting, setIcon } from 'obsidian';
 import type OfflineDictation from './main.ts';
-import { DOWNLOAD_BYTES } from './protocol.ts';
+import { DOWNLOAD_BYTES, TOO_OLD } from './engine/files.ts';
 
 const COMMAND = 'offline-dictation:toggle-recording';
-const percent = (bytes: number) => `${Math.floor((bytes / DOWNLOAD_BYTES) * 100)}%`;
+const percent = (done: number) => `${Math.floor(done * 100)}%`;
 
 /** Parts of Obsidian that have no public API. */
 type Internals = App & {
@@ -22,7 +22,7 @@ export class SetupModal extends Modal {
 	private readonly plugin: OfflineDictation;
 	private readonly onDone: () => void;
 	private refs: EventRef[] = [];
-	private progress: { bar: ProgressBarComponent; text: HTMLElement; from: { time: number; bytes: number } | undefined } | undefined;
+	private progress: { bar: ProgressBarComponent; text: HTMLElement; from: { time: number; done: number } | undefined } | undefined;
 
 	constructor(app: App, plugin: OfflineDictation, onDone: () => void = () => {}) {
 		super(app);
@@ -58,7 +58,7 @@ export class SetupModal extends Modal {
 
 	private downloadStep(): void {
 		const { plugin } = this;
-		const { running, bytes, error } = plugin.download;
+		const { running, done, error } = plugin.download;
 		const step = this.step('Download the speech model', plugin.installed);
 		if (plugin.installed) return;
 		if (running) {
@@ -66,11 +66,13 @@ export class SetupModal extends Modal {
 			const text = step.descEl.createDiv({ cls: 'offline-dictation-progress' });
 			this.progress = { bar: new ProgressBarComponent(step.descEl), text, from: undefined };
 			this.showProgress();
+		} else if (error === TOO_OLD) {
+			step.setDesc(error); // Nothing to continue: the download can never work here.
 		} else {
 			const size = Math.round(DOWNLOAD_BYTES / 1e6);
 			step.setDesc(
 				error
-					? `Stopped at ${percent(bytes)}. Check your connection and free space, then continue. (${error})`
+					? `Stopped at ${percent(done)}. Check your connection and free space, then continue. (${error})`
 					: `A one-time download of ${size} MB. After that, everything works offline.`,
 			);
 			step.addButton((button) =>
@@ -85,14 +87,14 @@ export class SetupModal extends Modal {
 	/** The speed counts from the first news of this download, as what was there before may be from an earlier one. */
 	private showProgress(news = false): void {
 		if (!this.progress) return;
-		const { bytes } = this.plugin.download;
+		const { done } = this.plugin.download;
 		const now = performance.now();
-		const from = news ? (this.progress.from ??= { time: now, bytes }) : this.progress.from;
+		const from = news ? (this.progress.from ??= { time: now, done }) : this.progress.from;
 		const seconds = from ? (now - from.time) / 1000 : 0;
-		const minutesLeft = from ? Math.ceil((DOWNLOAD_BYTES - bytes) / ((bytes - from.bytes) / seconds) / 60) : NaN;
+		const minutesLeft = from ? Math.ceil((1 - done) / ((done - from.done) / seconds) / 60) : NaN;
 		const left = seconds < 5 || !(minutesLeft > 0 && Number.isFinite(minutesLeft)) ? '' : `, about ${minutesLeft} min left`;
-		this.progress.text.setText(percent(bytes) + left);
-		this.progress.bar.setValue((bytes / DOWNLOAD_BYTES) * 100);
+		this.progress.text.setText(percent(done) + left);
+		this.progress.bar.setValue(done * 100);
 	}
 
 	private swipeStep(): void {

@@ -90,4 +90,6 @@ test('puts a space between texts, except after Chinese and Japanese', () => {
 	assert.equal(gap('I like ', 'it.'), '');
 	assert.equal(gap('', 'Hello.'), '');
 	assert.equal(gap('你好。', '世界。'), '');
+	assert.equal(gap('See (', 'below'), '');
+	assert.equal(gap('Said “', 'yes'), '');
 });

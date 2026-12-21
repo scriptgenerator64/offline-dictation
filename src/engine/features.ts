@@ -2,7 +2,7 @@
  * Log-mel features for Cohere Transcribe 2, matching CohereAsrFeatureExtractor in
  * Hugging Face transformers.
  */
-export const SAMPLE_RATE = 16000;
+import { SAMPLE_RATE } from '../protocol.ts';
 export const MEL_BINS = 128;
 
 const N_FFT = 512;

@@ -1,8 +1,5 @@
 import type { TranscribeOptions, Transcript } from './engine/nano.ts';
 
-/** What the model download transfers. It unpacks to 333 MB. */
-export const DOWNLOAD_BYTES = 255770780;
-
 export interface Requests {
 	install: { params: undefined; result: void };
 	remove: { params: undefined; result: void };
@@ -25,4 +22,29 @@ export interface RequestMessage<T extends RequestType = RequestType> {
 export type ResponseMessage =
 	| { id: number; result: unknown }
 	| { id: number; error: string }
+	/** How much of the model download is done, from 0 to 1. */
 	| { downloaded: number };
+
+export function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/** What the model hears: mono samples at this rate. */
+export const SAMPLE_RATE = 16000;
+
+export const LANGUAGES = {
+	ar: 'Arabic',
+	zh: 'Chinese',
+	nl: 'Dutch',
+	en: 'English',
+	fr: 'French',
+	de: 'German',
+	el: 'Greek',
+	it: 'Italian',
+	ja: 'Japanese',
+	ko: 'Korean',
+	pl: 'Polish',
+	pt: 'Portuguese',
+	es: 'Spanish',
+	vi: 'Vietnamese',
+} as const;

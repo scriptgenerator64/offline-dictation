@@ -1,27 +1,11 @@
 import type { InferenceSession, Tensor, TypedTensor } from 'onnxruntime-common';
 import { align } from './align.ts';
-import { logMel, MEL_BINS, SAMPLE_RATE } from './features.ts';
+import { type LANGUAGES, SAMPLE_RATE } from '../protocol.ts';
+import { logMel, MEL_BINS } from './features.ts';
 import type { Tokenizer } from './tokenizer.ts';
 
-export const LANGUAGES = {
-	ar: 'Arabic',
-	zh: 'Chinese',
-	nl: 'Dutch',
-	en: 'English',
-	fr: 'French',
-	de: 'German',
-	el: 'Greek',
-	it: 'Italian',
-	ja: 'Japanese',
-	ko: 'Korean',
-	pl: 'Polish',
-	pt: 'Portuguese',
-	es: 'Spanish',
-	vi: 'Vietnamese',
-} as const;
-
 export type Language = keyof typeof LANGUAGES | 'auto';
-export type Style = 'clean' | 'verbatim';
+type Style = 'clean' | 'verbatim';
 
 export interface TranscribeOptions {
 	language: Language;
