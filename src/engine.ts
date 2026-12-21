@@ -39,9 +39,9 @@ export class Engine {
 	}
 
 	/** Loads the model, or returns the load that is already under way or done. */
-	load(): Promise<void> {
+	load(tryGpu = true): Promise<void> {
 		if (this.loading) return this.loading;
-		const gpu = this.app.loadLocalStorage(NO_GPU) !== apiVersion;
+		const gpu = tryGpu && this.app.loadLocalStorage(NO_GPU) !== apiVersion;
 		const loading: Promise<void> = unpackRuntime()
 			.then((wasm) => {
 				// Closed while unpacking: a request now would start a new worker that nobody is waiting for.

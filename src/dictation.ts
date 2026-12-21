@@ -60,10 +60,11 @@ export class Dictation {
 	}
 
 	private async transcribe(audio: Float32Array): Promise<Transcript> {
-		const attempt = async () => {
-			await this.engine.load();
+		const attempt = async (tryGpu: boolean) => {
+			await this.engine.load(tryGpu);
 			return this.engine.request('transcribe', { audio, options: this.options });
 		};
-		return attempt().catch(attempt); // An engine that crashed starts again from nothing, so a second try is worth it.
+		// An engine that crashed starts again from nothing, so a second try is worth it. On the CPU, as the GPU may fail each time.
+		return attempt(true).catch(() => attempt(false));
 	}
 }
