@@ -107,13 +107,10 @@ export function fit(line: string, rest: string, text: string): { added: string; 
 	// At the start of a line that has text, such as a heading, the text gets a line of its own instead of running into it.
 	// Before a table, or a line of - or =, also a blank line: else the table would not show, and the line would make a heading of the text.
 	if (!line && rest) return { added: added + (/^(\||[-=]+\s*$)/.test(rest) ? '\n\n' : '\n'), cursor: added.length };
-	// A space before what follows, unless it is a space, a mark that ends a word, or a closing *, _, =, ~, `, $ or " of
-	// formatting opened earlier on the line. Marks with spaces on both sides, like a "* " bullet, open nothing, and
-	// neither does the $ of a price.
-	const next = rest.charAt(0);
-	const marks = /[*_=~`$"]/.test(next) ? [...line.matchAll(new RegExp(`\\${next}+(?!(?<=\\$)\\d)`, 'g'))] : [];
-	const opened = marks.filter(({ 0: run, index }) => /\S/.test(line.charAt(index - 1) + line.charAt(index + run.length))).length % 2 === 1;
-	const space = next && !opened && !/^(\s|[.,;:?…]|!(?!\[)|[\p{Pe}\p{Pf}、。，．！？：；])/u.test(rest) ? gap(said, rest) : '';
+	// A space before what follows, unless it is a space, a mark that ends a word, or a formatting mark straight after a
+	// word, which closes it: "==very|==" stays highlighted, while "See |==this==" gets its space.
+	const closes = /\S$/.test(line) && /^[*_=~`$"]/.test(rest);
+	const space = rest && !closes && !/^(\s|[.,;:?…]|!(?!\[)|[\p{Pe}\p{Pf}、。，．！？：；])/u.test(rest) ? gap(said, rest) : '';
 	return { added: added + space, cursor: added.length + space.length };
 }
 

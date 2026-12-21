@@ -67,8 +67,10 @@ test('a space before a tag, an embed, or formatting that opens', () => {
 	assert.equal(put('Say |"hi"', 'Something like.'), 'Say something like |"hi"');
 });
 
-test('no space before formatting that closes, or a mark that ends a word', () => {
+test('no space before a mark that ends a word, or formatting that closes', () => {
 	assert.equal(put('It is **very|** good.', 'Very nice.'), 'It is **very very nice|** good.');
+	assert.equal(put('It is ==very|== good.', 'Very nice.'), 'It is ==very very nice|== good.');
+	assert.equal(put('Equation $x plus|$ here', 'Y squared.'), 'Equation $x plus y squared|$ here');
 	assert.equal(put('He said "fine|"', 'And left.'), 'He said "fine and left|"');
 	assert.equal(put('Apples|, pears', 'And bananas.'), 'Apples and bananas|, pears');
 	assert.equal(put('Wow|!', 'That is great.'), 'Wow that is great|!');
@@ -86,12 +88,7 @@ test('a sentence that ends in a link or formatting is still unfinished', () => {
 	assert.equal(put('> [!note] |', 'Remember this.'), '> [!note] Remember this.|');
 });
 
-test('bullets and prices open no formatting', () => {
+test('a space before formatting, a bullet or a price, whatever came before on the line', () => {
 	assert.equal(put('* See |**B**', 'Also this.'), '* See also this |**B**');
-	assert.equal(put('Lunch $12, dinner about |$40', 'Maybe.'), 'Lunch $12, dinner about maybe |$40');
-});
-
-test('maths keeps its closing $, a price opens nothing', () => {
-	assert.equal(put('Equation $x plus|$ here', 'Y squared.'), 'Equation $x plus y squared|$ here');
 	assert.equal(put('Lunch $12, dinner about |$40', 'Maybe.'), 'Lunch $12, dinner about maybe |$40');
 });

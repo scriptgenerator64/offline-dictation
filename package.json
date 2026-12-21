@@ -1,6 +1,6 @@
 {
   "name": "offline-dictation",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "description": "On-device speech to text for Obsidian, on desktop and mobile",
   "license": "MIT",
