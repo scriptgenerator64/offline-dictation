@@ -4,7 +4,7 @@ import { Dictation } from './dictation.ts';
 import { Engine } from './engine.ts';
 import { isInstalled } from './engine/files.ts';
 import { Indicator } from './indicator.ts';
-import { currentTarget, insert } from './note.ts';
+import { currentTarget, insert, type Target } from './note.ts';
 import { messageOf } from './protocol.ts';
 import { concat } from './segmenter.ts';
 import { DEFAULT_SETTINGS, type Settings, OfflineDictationSettingTab } from './settings.ts';
@@ -13,6 +13,8 @@ import { encodeWav } from './wav.ts';
 
 // The loaded model takes about half a gigabyte, which phones want back quickly.
 const IDLE_MS = Platform.isMobile ? 60_000 : 600_000;
+/** How far behind transcribing may be when a new recording starts: two pieces. A device slower than speech would otherwise fall further behind with every recording. */
+const BEHIND_SECONDS = 20;
 
 export default class OfflineDictation extends Plugin {
 	settings: Settings = DEFAULT_SETTINGS;
@@ -25,13 +27,18 @@ export default class OfflineDictation extends Plugin {
 	readonly engine = new Engine(this.app);
 	private indicator!: Indicator;
 	private dictation: Dictation | undefined;
+	/** While the microphone opens. */
 	private busy = false;
+	/** Recordings that have stopped, and whose text is not in yet. */
+	private readonly finishing = new Set<Dictation>();
+	/** The texts go in one after another, in the order they were said. */
+	private inserting = Promise.resolve();
 	private idleTimer = 0;
 	/** Set by a press while busy. start() looks at it once the microphone prompt has closed. */
 	private unwanted = false;
 
 	get state(): 'idle' | 'recording' | 'working' {
-		return this.busy ? 'working' : this.dictation ? 'recording' : 'idle';
+		return this.dictation ? 'recording' : this.busy || this.finishing.size ? 'working' : 'idle';
 	}
 
 	async onload(): Promise<void> {
@@ -97,21 +104,25 @@ export default class OfflineDictation extends Plugin {
 		this.installed = await isInstalled();
 	}
 
-	/** Starts a recording, or stops the one that is running. */
+	/** Starts a recording, or stops the one that is running. A new one can start while the last is transcribed. */
 	async toggle(): Promise<void> {
 		if (this.busy) {
 			this.unwanted = true; // A second press, or the microphone gone, before it started.
 			return;
 		}
-		if (!this.dictation && !this.installed) {
+		if (this.dictation) return this.finish(this.dictation);
+		if (!this.installed) {
 			new SetupModal(this.app, this).open();
+			return;
+		}
+		if ([...this.finishing].reduce((sum, { waiting }) => sum + waiting, 0) > BEHIND_SECONDS) {
+			new Notice('Still transcribing. Try again in a moment.');
 			return;
 		}
 		this.busy = true;
 		window.clearTimeout(this.idleTimer);
 		try {
-			if (this.dictation) await this.finish(this.dictation);
-			else await this.start();
+			await this.start();
 		} finally {
 			this.busy = false;
 			this.closeEngineWhenIdle();
@@ -136,10 +147,24 @@ export default class OfflineDictation extends Plugin {
 
 	private async finish(dictation: Dictation): Promise<void> {
 		this.dictation = undefined;
+		this.finishing.add(dictation);
 		const target = currentTarget(this.app);
+		const text = dictation.finish();
+		text.catch(() => {}); // put() reports it, maybe only once the text before is in.
+		const turn = this.inserting.then(() => this.put(dictation, target, text));
+		this.inserting = turn.catch(() => {}); // An error here must not hold back the texts that come after.
+		try {
+			await turn;
+		} finally {
+			this.finishing.delete(dictation);
+			this.closeEngineWhenIdle();
+		}
+	}
+
+	private async put(dictation: Dictation, target: Target, pending: Promise<string>): Promise<void> {
 		let text: string;
 		try {
-			text = await dictation.finish();
+			text = await pending;
 		} catch (error) {
 			this.engine.close();
 			const failed = `Transcription failed: ${messageOf(error)}`;

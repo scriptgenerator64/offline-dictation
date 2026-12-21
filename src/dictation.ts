@@ -11,9 +11,13 @@ export class Dictation {
 	private samples = 0;
 	private readonly pieces: Promise<Transcript>[] = [];
 	private readonly recorder = new Recorder();
+	/** Seconds of sound sent to be transcribed, and not back yet. */
+	waiting = 0;
 	private readonly segmenter = new Segmenter((audio) => {
 		const piece = this.transcribe(audio);
-		piece.catch(() => {}); // finish() reports it.
+		const seconds = audio.length / SAMPLE_RATE;
+		this.waiting += seconds;
+		piece.finally(() => (this.waiting -= seconds)).catch(() => {}); // finish() reports a failure.
 		this.pieces.push(piece);
 	});
 	private readonly engine: Engine;
@@ -40,18 +44,18 @@ export class Dictation {
 
 	/** Stops recording and waits for the words that are still being transcribed. */
 	async finish(): Promise<string> {
+		await this.recorder.stop();
+		this.indicator.transcribing();
 		try {
-			await this.recorder.stop();
-			this.indicator.transcribing();
 			this.segmenter.finish();
 			return join(await Promise.all(this.pieces));
 		} finally {
-			this.indicator.hide();
+			this.indicator.done();
 		}
 	}
 
 	discard(): void {
-		this.indicator.hide();
+		this.indicator.discard();
 		void this.recorder.stop();
 	}
 

@@ -8,6 +8,9 @@ const WORKLET = `registerProcessor('capture', class extends AudioWorkletProcesso
 	}
 });`;
 
+/** The microphone of the recording before, which stays open for a moment after it stops. */
+let closing = Promise.resolve();
+
 /** Microphone capture as mono 16 kHz samples. */
 export class Recorder {
 	// The speakers set the pace by default, so a recording would stop whenever they stall. iPhones ignore `sinkId`.
@@ -20,6 +23,8 @@ export class Recorder {
 
 	/** `onLost` is called when the microphone goes away, as when a headset is unplugged. */
 	async start(onAudio: (samples: Float32Array) => void, onLost: () => void): Promise<void> {
+		// Else the one before would let the screen sleep, a switch that phones don't count, while this one records.
+		await closing;
 		this.allowSleep = keepAwake(); // Before the microphone prompt, as browsers grant it only shortly after a tap.
 		try {
 			this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false } });
@@ -39,8 +44,7 @@ export class Recorder {
 	}
 
 	async stop(): Promise<void> {
-		await sleep(200); // People stop on their last syllable.
-		this.close();
+		await (closing = sleep(200).then(() => this.close())); // People stop on their last syllable.
 	}
 
 	private close(): void {

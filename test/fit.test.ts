@@ -78,3 +78,20 @@ test('no space before formatting that closes, or a mark that ends a word', () =>
 test('an abbreviation keeps its full stop mid-line', () => {
 	assert.equal(put('We flew to| last year.', 'The U.S.'), 'We flew to the U.S.| last year.');
 });
+
+test('a sentence that ends in a link or formatting is still unfinished', () => {
+	assert.equal(put('Met with [[Sarah]]|', 'And we discussed the budget.'), 'Met with [[Sarah]] and we discussed the budget.|');
+	assert.equal(put('It is **very**|', 'Very nice.'), 'It is **very** very nice.|');
+	assert.equal(put('- [x] |', 'Call the bank.'), '- [x] Call the bank.|');
+	assert.equal(put('> [!note] |', 'Remember this.'), '> [!note] Remember this.|');
+});
+
+test('bullets and prices open no formatting', () => {
+	assert.equal(put('* See |**B**', 'Also this.'), '* See also this |**B**');
+	assert.equal(put('Lunch $12, dinner about |$40', 'Maybe.'), 'Lunch $12, dinner about maybe |$40');
+});
+
+test('maths keeps its closing $, a price opens nothing', () => {
+	assert.equal(put('Equation $x plus|$ here', 'Y squared.'), 'Equation $x plus y squared|$ here');
+	assert.equal(put('Lunch $12, dinner about |$40', 'Maybe.'), 'Lunch $12, dinner about maybe |$40');
+});

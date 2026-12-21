@@ -97,8 +97,9 @@ export function join(pieces: Transcript[]): string {
 export function fit(line: string, rest: string, text: string): { added: string; cursor: number } {
 	let said = text;
 	// After an unfinished sentence, the text carries it on: no capital, unless the word has one of its own ("I",
-	// "NASA", "GitHub"), and no full stop if the line goes on.
-	if (/[\p{L},，、،]\s*$/u.test(line)) {
+	// "NASA", "GitHub"), and no full stop if the line goes on. The sentence may end in a link or formatting, as in
+	// "[[Sarah]]" or "**very**", but not in a checkbox or callout such as "[x]".
+	if (/[\p{L},，、،](\]\]|[*_=~`"”’)])*\s*$/u.test(line)) {
 		said = said.replace(/^(?!I\b)\p{Lu}(?![\p{L}.]*\p{Lu})/u, (capital) => capital.toLowerCase());
 		if (rest.trim()) said = said.replace(/(?<![.。]\S*)[.。]$/u, ''); // Not the dots of "..." or "U.S."
 	}
@@ -107,9 +108,11 @@ export function fit(line: string, rest: string, text: string): { added: string; 
 	// Before a table, or a line of - or =, also a blank line: else the table would not show, and the line would make a heading of the text.
 	if (!line && rest) return { added: added + (/^(\||[-=]+\s*$)/.test(rest) ? '\n\n' : '\n'), cursor: added.length };
 	// A space before what follows, unless it is a space, a mark that ends a word, or a closing *, _, =, ~, `, $ or " of
-	// formatting opened earlier on the line.
+	// formatting opened earlier on the line. Marks with spaces on both sides, like a "* " bullet, open nothing, and
+	// neither does the $ of a price.
 	const next = rest.charAt(0);
-	const opened = /[*_=~`$"]/.test(next) && (line.match(new RegExp(`\\${next}+`, 'g'))?.length ?? 0) % 2 === 1;
+	const marks = /[*_=~`$"]/.test(next) ? [...line.matchAll(new RegExp(`\\${next}+(?!(?<=\\$)\\d)`, 'g'))] : [];
+	const opened = marks.filter(({ 0: run, index }) => /\S/.test(line.charAt(index - 1) + line.charAt(index + run.length))).length % 2 === 1;
 	const space = next && !opened && !/^(\s|[.,;:?…]|!(?!\[)|[\p{Pe}\p{Pf}、。，．！？：；])/u.test(rest) ? gap(said, rest) : '';
 	return { added: added + space, cursor: added.length + space.length };
 }

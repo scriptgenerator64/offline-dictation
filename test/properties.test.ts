@@ -89,7 +89,7 @@ test('what fit() adds is the text, a space or line break around it, and nothing 
 		assert.equal(cursor, before.length + said.length + (after === ' ' ? 1 : 0), where);
 		// Only an unfinished sentence changes the text: a small first letter, but never in "I", and no full stop if the
 		// line goes on.
-		const unfinished = /[\p{L},，、،]\s*$/u.test(line);
+		const unfinished = /[\p{L},，、،](\]\]|[*_=~`"”’)])*\s*$/u.test(line);
 		if (said.charAt(0) !== text.charAt(0)) assert.ok(unfinished && !/^I\b/.test(text), where);
 		if (said.length < text.length) assert.ok(unfinished && rest.trim() !== '', where);
 		// No double space, and a line break only at the start of a line.
