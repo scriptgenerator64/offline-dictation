@@ -8,7 +8,7 @@ It's free, and you don't need an account or an API key.
 
 ## Why it exists
 
-With voice plugins, you used to have to choose; accurate but your voice gets sent to the cloud, or local with many more mistakes, or too slow to run on mobile.
+Voice plugins used to make you choose. The accurate ones sent your voice to the cloud. The local ones made many more mistakes, or were too slow for a phone.
 
 Then in December 2026, Cohere released a small speech model that [gets fewer words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while running about 40 times faster. This is a breakthrough.
 
@@ -17,17 +17,16 @@ This plugin runs a compressed copy of that model right inside Obsidian, on your 
 ## How to use
 
 1. In the plugin's settings, open **First-time setup**. Download the speech model (256 MB, once per device) and turn on the shortcut.
-2. Open a note. Swipe down on your phone, or press **Alt+Q** on your computer, and talk.
+2. Open a note. Swipe down on your phone from the empty space in the title bar, or press **Alt+Q** on your computer, and talk.
 3. Do it again to stop. Your text is in the note.
 
 ## Good to know
 
 - Your voice never leaves your device. The plugin goes online once, to download the speech model from Hugging Face.
 - It adds punctuation and drops the “um”.
-- On a phone, if you've scrolled down in the note, start the swipe in the empty space of the title bar. On the text, Obsidian takes it as scrolling.
-- If you sync plugins with Obsidian Sync Standard, install and update this one on each device yourself. Its main file is over that plan's 5 MB limit, so it doesn't sync.
 - It works on iPhone, iPad, Android, Windows, Mac and Linux.
 - It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
+- With Obsidian Sync Standard, install and update it on each device yourself. It's too big for that plan to sync.
 
 ## Open source
 

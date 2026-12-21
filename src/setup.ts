@@ -101,7 +101,7 @@ export class SetupModal extends Modal {
 		const { vault } = this.app as Internals;
 		const done = vault.getConfig('mobilePullAction') === COMMAND;
 		const step = this.step('Swipe down to dictate', done);
-		step.setDesc(`Swipe down on a note to start and stop recording. If you’ve scrolled down, swipe from the empty space in the title bar.${done ? '' : ' Replaces your current pull-down action.'}`);
+		step.setDesc(`Swipe down from the empty space in the title bar to start and stop recording.${done ? '' : ' Replaces your current pull-down action.'}`);
 		if (done) return;
 		step.addButton((button) => {
 			button.setButtonText('Turn on').onClick(() => {
