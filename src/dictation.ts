@@ -44,8 +44,8 @@ export class Dictation {
 
 	/** Stops recording and waits for the words that are still being transcribed. */
 	async finish(): Promise<string> {
+		this.indicator.transcribing(); // At once: a second click on the indicator must not start a new recording.
 		await this.recorder.stop();
-		this.indicator.transcribing();
 		try {
 			this.segmenter.finish();
 			return join(await Promise.all(this.pieces));

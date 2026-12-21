@@ -166,7 +166,7 @@ export default class OfflineDictation extends Plugin {
 		try {
 			text = await pending;
 		} catch (error) {
-			this.engine.close();
+			// The engine closes itself when it fails. Closing it here would also fail a recording still being transcribed.
 			const failed = `Transcription failed: ${messageOf(error)}`;
 			try {
 				const path = await this.app.fileManager.getAvailablePathForAttachment('Dictation.wav');

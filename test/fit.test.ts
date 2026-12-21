@@ -92,3 +92,9 @@ test('a space before formatting, a bullet or a price, whatever came before on th
 	assert.equal(put('* See |**B**', 'Also this.'), '* See also this |**B**');
 	assert.equal(put('Lunch $12, dinner about |$40', 'Maybe.'), 'Lunch $12, dinner about maybe |$40');
 });
+
+test('between empty marks, as after Toggle bold, the text goes inside them', () => {
+	assert.equal(put('This is **|**', 'Hello there.'), 'This is **Hello there.|**');
+	assert.equal(put('Mark ==|==', 'Important.'), 'Mark ==Important.|==');
+	assert.equal(put('Say "|"', 'Hello.'), 'Say "Hello.|"');
+});
