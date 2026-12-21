@@ -58,3 +58,23 @@ test('before a table or a line of dashes, the text gets a blank line too', () =>
 test('an abbreviation keeps its capitals', () => {
 	assert.equal(put('Trade between|', 'U.S. and Canada.'), 'Trade between U.S. and Canada.|');
 });
+
+test('a space before a tag, an embed, or formatting that opens', () => {
+	assert.equal(put('Buy milk |#shopping', 'And eggs.'), 'Buy milk and eggs |#shopping');
+	assert.equal(put('See |![[photo.png]]', 'The photo.'), 'See the photo |![[photo.png]]');
+	assert.equal(put('See |_this_', 'Hello there.'), 'See hello there |_this_');
+	assert.equal(put('**A** and |**B**', 'Also this.'), '**A** and also this |**B**');
+	assert.equal(put('Say |"hi"', 'Something like.'), 'Say something like |"hi"');
+});
+
+test('no space before formatting that closes, or a mark that ends a word', () => {
+	assert.equal(put('It is **very|** good.', 'Very nice.'), 'It is **very very nice|** good.');
+	assert.equal(put('He said "fine|"', 'And left.'), 'He said "fine and left|"');
+	assert.equal(put('Apples|, pears', 'And bananas.'), 'Apples and bananas|, pears');
+	assert.equal(put('Wow|!', 'That is great.'), 'Wow that is great|!');
+	assert.equal(put('Some (notes|)', 'And more.'), 'Some (notes and more|)');
+});
+
+test('an abbreviation keeps its full stop mid-line', () => {
+	assert.equal(put('We flew to| last year.', 'The U.S.'), 'We flew to the U.S.| last year.');
+});

@@ -82,6 +82,7 @@ export default class OfflineDictation extends Plugin {
 			new Notice('Offline Dictation is ready.');
 		} catch (error) {
 			this.download.error = messageOf(error);
+			new Notice(`The speech model download stopped: ${this.download.error}`);
 		}
 		allowSleep();
 		this.engine.close();

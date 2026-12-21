@@ -100,13 +100,17 @@ export function fit(line: string, rest: string, text: string): { added: string; 
 	// "NASA", "GitHub"), and no full stop if the line goes on.
 	if (/[\p{L},，、،]\s*$/u.test(line)) {
 		said = said.replace(/^(?!I\b)\p{Lu}(?![\p{L}.]*\p{Lu})/u, (capital) => capital.toLowerCase());
-		if (rest.trim()) said = said.replace(/([^.])[.。]$/u, '$1');
+		if (rest.trim()) said = said.replace(/(?<![.。]\S*)[.。]$/u, ''); // Not the dots of "..." or "U.S."
 	}
 	const added = gap(line, said) + said;
 	// At the start of a line that has text, such as a heading, the text gets a line of its own instead of running into it.
 	// Before a table, or a line of - or =, also a blank line: else the table would not show, and the line would make a heading of the text.
 	if (!line && rest) return { added: added + (/^(\||[-=]+\s*$)/.test(rest) ? '\n\n' : '\n'), cursor: added.length };
-	const space = /[\p{L}\p{N}\p{Ps}\p{Pi}]/u.test(rest.charAt(0)) ? gap(said, rest) : '';
+	// A space before what follows, unless it is a space, a mark that ends a word, or a closing *, _, =, ~, `, $ or " of
+	// formatting opened earlier on the line.
+	const next = rest.charAt(0);
+	const opened = /[*_=~`$"]/.test(next) && (line.match(new RegExp(`\\${next}+`, 'g'))?.length ?? 0) % 2 === 1;
+	const space = next && !opened && !/^(\s|[.,;:?…]|!(?!\[)|[\p{Pe}\p{Pf}、。，．！？：；])/u.test(rest) ? gap(said, rest) : '';
 	return { added: added + space, cursor: added.length + space.length };
 }
 

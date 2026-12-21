@@ -74,7 +74,7 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 				visible: () => plugin.installed,
 				render: (setting) => {
 					setting.addButton((button) =>
-						button.setButtonText('Remove').onClick(async () => {
+						button.setButtonText('Remove').setWarning().onClick(async () => {
 							await plugin.removeModel();
 							this.refresh();
 						}),

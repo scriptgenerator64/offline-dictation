@@ -28,7 +28,8 @@ export async function insert(app: App, { file, editor }: Target, text: string): 
 	// Only a note takes text at its end: a Canvas card's editor, for one, belongs to a .canvas file of JSON.
 	const note = file?.extension === 'md' ? file : await otherNote(app);
 	await app.vault.process(note, (content) => (content.trim() ? `${content.trimEnd()}\n\n${text}\n` : `${text}\n`));
-	if (note !== file) await show(app, note).catch(() => {}); // The text is in: a failure here must not add it again.
+	// The text is in: a failure from here must not add it again.
+	if (note === file || !(await show(app, note).catch(() => false))) new Notice(`Added to the end of ${note.basename}.`);
 }
 
 /** Inserts at the cursor, after any selected text, and puts the cursor after the text. */
@@ -66,14 +67,14 @@ async function otherNote(app: App): Promise<TFile> {
  * Opens the note the text went into, with the cursor after the text, as after a paste. In a tab of its own, not over
  * what the user has open, such as a PDF. Once: more would pile up tabs of one note.
  */
-async function show(app: App, note: TFile): Promise<void> {
+async function show(app: App, note: TFile): Promise<boolean> {
 	// A tab not opened since Obsidian started has no view yet, but its state names the file.
-	const open = app.workspace.getLeavesOfType('markdown').some((leaf) => leaf.getViewState().state?.file === note.path);
-	if (open) return void new Notice(`Added to ${note.basename}.`); // Its tab may be behind what the user is looking at.
+	if (app.workspace.getLeavesOfType('markdown').some((leaf) => leaf.getViewState().state?.file === note.path)) return false;
 	const leaf = app.workspace.getLeaf('tab');
 	await leaf.openFile(note);
 	const { view } = leaf;
 	if (view instanceof MarkdownView) view.editor.setCursor(view.editor.offsetToPos(view.editor.getValue().trimEnd().length));
+	return true;
 }
 
 function freePath({ fileManager, vault }: App): string {
