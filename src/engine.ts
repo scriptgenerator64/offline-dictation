@@ -39,17 +39,22 @@ export class Engine {
 
 	/** Loads the model, or returns the load that is already under way or done. */
 	load(): Promise<void> {
+		if (this.loading) return this.loading;
 		const gpu = this.app.loadLocalStorage(NO_GPU) !== apiVersion;
-		this.loading ??= unpackRuntime()
-			.then((wasm) => this.request('load', { runtime: wasm, gpu }, [wasm]))
+		const loading: Promise<void> = unpackRuntime()
+			.then((wasm) => {
+				// Closed while unpacking: a request now would start a new worker that nobody is waiting for.
+				if (this.loading !== loading) throw new Error('The speech engine was closed');
+				return this.request('load', { runtime: wasm, gpu }, [wasm]);
+			})
 			.then((inVain) => {
 				if (inVain) this.app.saveLocalStorage(NO_GPU, apiVersion);
 			})
 			.catch((error) => {
-				this.loading = undefined;
+				if (this.loading === loading) this.loading = undefined;
 				throw error;
 			});
-		return this.loading;
+		return (this.loading = loading);
 	}
 
 	close(reason = 'The speech engine was closed'): void {

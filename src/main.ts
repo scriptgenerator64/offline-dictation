@@ -26,6 +26,9 @@ export default class OfflineDictation extends Plugin {
 	private dictation: Dictation | undefined;
 	private busy = false;
 	private idleTimer = 0;
+	/** While the microphone prompt is open, and whether the recording is still wanted when it closes. */
+	private opening = false;
+	private unwanted = false;
 
 	get state(): 'idle' | 'recording' | 'working' {
 		return this.busy ? 'working' : this.dictation ? 'recording' : 'idle';
@@ -56,6 +59,7 @@ export default class OfflineDictation extends Plugin {
 	}
 
 	onunload(): void {
+		this.unwanted = true;
 		this.discard();
 		window.clearTimeout(this.idleTimer);
 		this.engine.turnOff();
@@ -94,7 +98,10 @@ export default class OfflineDictation extends Plugin {
 
 	/** Starts a recording, or stops the one that is running. */
 	async toggle(): Promise<void> {
-		if (this.busy) return;
+		if (this.busy) {
+			if (this.opening) this.unwanted = true; // A second press, or the microphone gone, before it started.
+			return;
+		}
 		if (!this.dictation && !this.installed) {
 			new SetupModal(this.app, this).open();
 			return;
@@ -113,27 +120,45 @@ export default class OfflineDictation extends Plugin {
 	private async start(): Promise<void> {
 		const { language, clean } = this.settings;
 		const dictation = new Dictation(this.engine, { language, style: clean ? 'clean' : 'verbatim' }, this.indicator);
+		this.opening = true;
+		this.unwanted = false;
 		try {
-			await dictation.start(() => void this.toggle());
-			this.dictation = dictation;
+			await dictation.start(() => {
+				new Notice('The microphone went away, so the recording stopped.');
+				void this.toggle();
+			});
+			if (this.unwanted) dictation.discard();
+			else this.dictation = dictation;
 		} catch (error) {
 			new Notice(`Can’t use the microphone: ${messageOf(error)}`);
+		} finally {
+			this.opening = false;
 		}
 	}
 
 	private async finish(dictation: Dictation): Promise<void> {
 		this.dictation = undefined;
 		const target = currentTarget(this.app);
+		let text: string;
 		try {
-			const text = await dictation.finish();
-			if (text) await insert(this.app, target, text);
-			else new Notice('No speech detected.');
+			text = await dictation.finish();
 		} catch (error) {
 			this.engine.close();
-			const path = await this.app.fileManager.getAvailablePathForAttachment('Dictation.wav');
-			await this.app.vault.createBinary(path, encodeWav(dictation.audio, SAMPLE_RATE));
-			new Notice(`Transcription failed: ${messageOf(error)}\n\nYour recording is saved as ${path}`, 0);
+			const failed = `Transcription failed: ${messageOf(error)}`;
+			try {
+				const path = await this.app.fileManager.getAvailablePathForAttachment('Dictation.wav');
+				await this.app.vault.createBinary(path, encodeWav(dictation.audio, SAMPLE_RATE));
+				new Notice(`${failed}\n\nYour recording is saved as ${path}`, 0);
+			} catch (saveError) {
+				new Notice(`${failed}\n\nThe recording could not be saved either: ${messageOf(saveError)}`, 0);
+			}
+			return;
 		}
+		if (!text) return void new Notice('No speech detected.');
+		// The note may have been deleted in the meantime. Then the text goes where it goes when no note is open.
+		await insert(this.app, target, text)
+			.catch(() => insert(this.app, { file: null, editor: undefined }, text))
+			.catch((error) => new Notice(`The text could not be added: ${messageOf(error)}\n\n${text}`, 0));
 	}
 
 	private discard(): void {

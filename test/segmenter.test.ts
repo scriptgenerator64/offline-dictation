@@ -70,6 +70,11 @@ test('the same word on both sides of a pause stays twice', () => {
 	assert.equal(join([first, piece(9, 'Kaliko@3.1 went.@3.6')]), 'True, agreed Kaliko. Kaliko went.');
 });
 
+test('words timed into a pause stay with the piece that heard them', () => {
+	const first = piece(7.05, "Here@0.2 and@0.64 don't@0.88 say@1.12 a@1.24 word@1.44 to@6.48 them.@6.76");
+	assert.equal(join([first, piece(11.65, 'So@2.76 saying,@3.12 she@3.8')]), "Here and don't say a word to them. So saying, she");
+});
+
 test('a short last piece with nothing new takes nothing away', () => {
 	const first = piece(8, 'in@6.6 the@6.9 ground.@7.5');
 	assert.equal(join([first, piece(2.2, '')]), 'in the ground.');

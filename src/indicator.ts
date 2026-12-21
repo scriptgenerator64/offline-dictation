@@ -1,4 +1,4 @@
-import { Notice, Platform, type Plugin } from 'obsidian';
+import { Notice, Platform, type Plugin, setTooltip } from 'obsidian';
 
 /**
  * In the status bar: a dot and the time while recording, then "Transcribing…" until the text is there. Click it to stop.
@@ -14,8 +14,8 @@ export class Indicator {
 
 	constructor(plugin: Plugin, onClick: () => void) {
 		this.el = Platform.isMobile ? createDiv() : plugin.addStatusBarItem();
-		this.el.addClass('offline-dictation-indicator', 'mod-clickable');
-		this.el.setAttrs({ role: 'button', 'aria-label': 'Stop recording', 'data-tooltip-position': 'top' });
+		this.el.addClass('offline-dictation-indicator');
+		this.el.setAttr('role', 'button');
 		this.dot = this.el.createSpan({ cls: 'offline-dictation-dot' });
 		this.label = this.el.createSpan();
 		this.el.hide();
@@ -23,6 +23,8 @@ export class Indicator {
 	}
 
 	start(): void {
+		this.el.addClass('mod-clickable');
+		setTooltip(this.el, 'Stop recording', { placement: 'top' });
 		this.dot.show();
 		this.setSeconds(0);
 		this.el.show();
@@ -34,7 +36,10 @@ export class Indicator {
 		if (text !== this.text) this.label.setText((this.text = text));
 	}
 
+	/** Nothing to click until the text is there. */
 	transcribing(): void {
+		this.el.removeClass('mod-clickable');
+		setTooltip(this.el, '');
 		this.dot.hide();
 		this.label.setText((this.text = 'Transcribing…'));
 		if (Platform.isMobile) this.notice = new Notice(this.text, 0);

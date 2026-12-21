@@ -110,7 +110,7 @@ export class Nano {
 			input = [next];
 		}
 		const text = this.tokenizer.decode(tokens);
-		const words = this.time(text, (timings as TypedTensor<'float32'>).data);
+		const words = this.time(text, hushMuted(audio, (timings as TypedTensor<'float32'>).data, this.tokenizer.timingClassCount));
 		for (const tensor of [...Object.values(past), ...Object.values(encoded), timings!]) tensor.dispose();
 		return { text, words, seconds: recording.length / SAMPLE_RATE };
 	}
@@ -130,6 +130,24 @@ export class Nano {
 			return own.length ? [{ at, end, seconds: ((own[0]! + own.at(-1)!) / 2 + 0.5) * FRAME_SECONDS }] : [];
 		});
 	}
+}
+
+/** Quieter than any room, in RMS: a muted microphone, or one that a noise gate holds at zero. */
+const MUTED = 10 ** (-75 / 20);
+
+/**
+ * Marks frames of a muted microphone as the blank. The word timings would otherwise put the last words before it
+ * inside it, and join() would then write some twice or leave them out.
+ */
+function hushMuted(audio: Float32Array, scores: Float32Array, classes: number): Float32Array {
+	const hop = SAMPLE_RATE * FRAME_SECONDS;
+	for (let t = 0; t < scores.length / classes; t++) {
+		const frame = audio.subarray(t * hop, (t + 1) * hop);
+		if (frame.length && frame.reduce((sum, x) => sum + x * x, 0) >= MUTED ** 2 * frame.length) continue;
+		scores.fill(-1e4, t * classes, (t + 1) * classes - 1);
+		scores[(t + 1) * classes - 1] = 0; // The blank is the last class.
+	}
+	return scores;
 }
 
 function argmax(values: Float32Array): number {

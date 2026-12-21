@@ -47,16 +47,25 @@ async function load({ runtime, gpu }: Requests['load']['params']): Promise<boole
 	ort.env.wasm.wasmBinary = runtime;
 	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await unpack(tokenizerJson))) as TokenizerJson);
 	const start = async (device: Device) => {
-		const encoder = await open(encoderIndex, 'encoder_q4.onnx', device);
-		// The decoder takes many tiny steps, which the CPU does faster than a round trip to the GPU.
-		const decoder = await open(decoderIndex, 'decoder_int8.onnx', 'cpu');
-		nano = new Nano(ort.Tensor, encoder, decoder, tokenizer);
-		// Compiles the GPU shaders, and proves that the device works before we rely on it.
-		if (device === 'gpu') await nano.transcribe(new Float32Array(16000), { language: 'en', style: 'clean' });
+		const sessions: ort.InferenceSession[] = [];
+		try {
+			sessions.push(await open(encoderIndex, 'encoder_q4.onnx', device));
+			// The decoder takes many tiny steps, which the CPU does faster than a round trip to the GPU.
+			sessions.push(await open(decoderIndex, 'decoder_int8.onnx', 'cpu'));
+			const candidate = new Nano(ort.Tensor, sessions[0]!, sessions[1]!, tokenizer);
+			// Compiles the GPU shaders, and proves that the device works before we rely on it.
+			if (device === 'gpu') await candidate.transcribe(new Float32Array(16000), { language: 'en', style: 'clean' });
+			nano = candidate;
+		} catch (error) {
+			await Promise.allSettled(sessions.map((session) => session.release())); // Or a failed GPU would keep its memory.
+			throw error;
+		}
 	};
-	const adapter = gpu ? await navigator.gpu?.requestAdapter() : undefined;
-	await (adapter ? start('gpu').catch(() => start('cpu')) : start('cpu'));
-	return adapter === null;
+	// A GPU that is missing or fails is not tried again until Obsidian updates: each try costs time and memory.
+	const adapter = gpu ? await navigator.gpu?.requestAdapter().catch(() => null) : undefined;
+	const onGpu = !!adapter && (await start('gpu').then(() => true, () => false));
+	if (!onGpu) await start('cpu');
+	return gpu && !onGpu;
 }
 
 const handlers: { [T in RequestType]: (params: Requests[T]['params']) => Promise<Requests[T]['result']> } = {

@@ -40,6 +40,7 @@ export async function removeAll(): Promise<void> {
 
 /** Downloads what is missing, and reports how much of everything is there, from 0 to 1. */
 export async function install(onProgress: (done: number) => void): Promise<void> {
+	if (typeof DecompressionStream === 'undefined' || !navigator.storage?.getDirectory) throw new Error(TOO_OLD);
 	const dir = await folder();
 	let before = 0;
 	for (const name of NAMES) {
@@ -48,6 +49,9 @@ export async function install(onProgress: (done: number) => void): Promise<void>
 	}
 }
 
+/** Engines from before 2023 lack what the model needs, so it would download for nothing. */
+const TOO_OLD = 'This device is too old for the speech model. It needs iOS 16.4, a 2023 Android System WebView, or a newer Obsidian installer.';
+
 /**
  * Phones drop connections whenever the app leaves the screen, so a download that stops
  * carries on with the part it was at. It gives up when one part fails five times.
@@ -55,17 +59,26 @@ export async function install(onProgress: (done: number) => void): Promise<void>
 async function download(dir: FileSystemDirectoryHandle, name: FileName, onBytes: (bytes: number) => void): Promise<void> {
 	const file = await (await dir.getFileHandle(name, { create: true })).createSyncAccessHandle();
 	try {
+		if (typeof file.getSize() !== 'number') throw new Error(TOO_OLD); // Older engines answer with a Promise.
+		if (file.getSize() > FILES[name]) file.truncate(0); // Not this model's file, so it starts again.
 		for (let failures = 0; file.getSize() < FILES[name]; ) {
 			const number = Math.floor(file.getSize() / PART);
 			const at = number * PART;
 			const size = Math.min(PART, FILES[name] - at);
+			let part: Uint8Array;
 			try {
-				const part = await fetchPart(`${MODEL}/${name}.${number}.gz`, (done) => onBytes(at + done * size));
-				file.write(new Uint8Array(part), { at });
+				part = new Uint8Array(await fetchPart(`${MODEL}/${name}.${number}.gz`, (done) => onBytes(at + done * size)));
+				if (part.length !== size) throw new Error(`Part ${number} of ${name} has the wrong size`);
 				failures = 0;
 			} catch (error) {
 				if (++failures === 5) throw error;
 				await new Promise((resolve) => self.setTimeout(resolve, 2000));
+				continue;
+			}
+			// A full disk writes only some of the part, without an error, so the same part would come again forever.
+			if (file.write(part, { at }) !== size) {
+				file.truncate(at);
+				throw new Error('Not enough free space on this device');
 			}
 		}
 	} finally {

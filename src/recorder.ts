@@ -11,13 +11,16 @@ const WORKLET = `registerProcessor('capture', class extends AudioWorkletProcesso
 /** Microphone capture as mono 16 kHz samples. */
 export class Recorder {
 	// The speakers set the pace by default, so a recording would stop whenever they stall. iPhones ignore `sinkId`.
-	private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE, sinkId: { type: 'none' } });
+	// Without speakers, Windows wakes a minimised window's audio only every 15.6 ms and drops any block it was late
+	// for, so the blocks must be longer than that. The usual 10 ms lost a third of the sound.
+	private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE, sinkId: { type: 'none' }, latencyHint: 0.05 });
 	private stream: MediaStream | undefined;
 	private capture: AudioWorkletNode | undefined;
 	private allowSleep: (() => void) | undefined;
 
 	/** `onLost` is called when the microphone goes away, as when a headset is unplugged. */
 	async start(onAudio: (samples: Float32Array) => void, onLost: () => void): Promise<void> {
+		this.allowSleep = keepAwake(); // Before the microphone prompt, as browsers grant it only shortly after a tap.
 		try {
 			this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false } });
 			this.stream.getAudioTracks()[0]!.addEventListener('ended', onLost);
@@ -33,7 +36,6 @@ export class Recorder {
 			this.close();
 			throw error;
 		}
-		this.allowSleep = keepAwake();
 	}
 
 	async stop(): Promise<void> {

@@ -33,8 +33,8 @@ export class Dictation {
 			this.indicator.setSeconds(this.samples / SAMPLE_RATE);
 			this.segmenter.push(samples);
 		}, onLost);
-		this.engine.load().catch(() => {}); // Loads while the user is speaking. finish() reports a failure.
 		await recording;
+		this.engine.load().catch(() => {}); // Loads while the user is speaking. finish() reports a failure.
 		this.indicator.start();
 	}
 

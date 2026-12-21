@@ -67,6 +67,12 @@ export function join(pieces: Transcript[]): string {
 	return pieces.reduce((text, piece, i) => {
 		const before = pieces[i - 1];
 		if (!before) return piece.text;
+		// A piece that heard nothing in the part it shares with the one before takes nothing over. The words the one
+		// before has there were said earlier: the model times words before a long pause as if said at its end.
+		if (!piece.words.some(({ seconds }) => seconds < LEAD_IN / SAMPLE_RATE)) {
+			const rest = piece.text.slice(piece.words[0]?.at ?? piece.text.length);
+			return text + gap(text, rest) + rest;
+		}
 		const starts = before.seconds - LEAD_IN / SAMPLE_RATE;
 		const middle = before.seconds - LEAD_IN / SAMPLE_RATE / 2;
 		const next = before.words.find(({ seconds }) => seconds >= middle);

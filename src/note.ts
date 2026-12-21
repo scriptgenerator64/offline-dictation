@@ -5,6 +5,9 @@ import { gap } from './segmenter.ts';
 export interface Target {
 	file: TFile | null;
 	editor: Editor | undefined;
+	/** The note's text and the cursor's place in it, to see if the user has typed or clicked since. */
+	content?: string;
+	at?: number;
 }
 
 /** Parts of Obsidian that have no public API. */
@@ -17,19 +20,23 @@ export function currentTarget({ workspace }: App): Target {
 	const recent = workspace.getMostRecentLeaf()?.view;
 	const active = workspace.activeEditor ?? (recent instanceof MarkdownView ? recent : null);
 	const reading = active instanceof MarkdownView && active.getMode() === 'preview';
-	return { file: active?.file ?? null, editor: reading ? undefined : active?.editor };
+	const editor = reading ? undefined : active?.editor;
+	return { file: active?.file ?? null, editor, content: editor?.getValue(), at: editor?.posToOffset(editor.getCursor('to')) };
 }
 
-/** Inserts at the cursor, or at the end if the note is no longer being edited. */
-export async function insert(app: App, { file, editor }: Target, text: string): Promise<void> {
+/** Inserts at the cursor, or at the end if the user has typed or clicked since, or the note is no longer being edited. */
+export async function insert(app: App, { file, editor, content, at }: Target, text: string): Promise<void> {
 	const now = currentTarget(app);
-	if (editor && now.editor === editor && now.file === file) return write(editor, text);
-	await app.vault.process(file ?? (await openOtherNote(app)), (content) => `${content.trimEnd()}\n\n${text}\n`.trimStart());
+	if (editor && now.editor === editor && now.file === file) return write(editor, text, now.content === content && now.at === at ? at : undefined);
+	// Only a note takes text at its end: a Canvas card's editor, for one, belongs to a .canvas file of JSON.
+	const note = file?.extension === 'md' ? file : await openOtherNote(app);
+	await app.vault.process(note, (content) => (content.trim() ? `${content.trimEnd()}\n\n${text}\n` : `${text}\n`));
 }
 
-function write(editor: Editor, text: string): void {
+/** Inserts at `at`, or at the end without moving the cursor. */
+function write(editor: Editor, text: string, at: number | undefined): void {
 	const content = editor.getValue();
-	let from = editor.posToOffset(editor.getCursor('to'));
+	let from = at ?? 0;
 	let to = from;
 	let added = text;
 	if (from <= getFrontMatterInfo(content).contentStart) {
@@ -43,14 +50,14 @@ function write(editor: Editor, text: string): void {
 		added = gap(line, text) + text + (/[\p{L}\p{N}]/u.test(next) ? gap(text, next) : '');
 	}
 	editor.replaceRange(added, editor.offsetToPos(from), editor.offsetToPos(to));
-	editor.setCursor(editor.offsetToPos(from + added.length));
+	if (at !== undefined) editor.setCursor(editor.offsetToPos(from + added.length));
 }
 
 /** With no note open, the text goes into today's daily note, or into a new note if daily notes are turned off. */
 async function openOtherNote(app: App): Promise<TFile> {
 	const daily = await (app as Internals).internalPlugins.getEnabledPluginById('daily-notes')?.getDailyNote();
 	const file = daily ?? (await app.vault.create(freePath(app), ''));
-	await app.workspace.getLeaf().openFile(file);
+	await app.workspace.getLeaf('tab').openFile(file); // Not over what the user has open, such as a PDF.
 	return file;
 }
 

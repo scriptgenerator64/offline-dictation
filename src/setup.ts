@@ -33,7 +33,7 @@ export class SetupModal extends Modal {
 	onOpen(): void {
 		this.setTitle('Set up Offline Dictation');
 		const { events } = this.plugin;
-		this.refs = [events.on('change', () => this.render()), events.on('progress', () => this.showProgress())];
+		this.refs = [events.on('change', () => this.render()), events.on('progress', () => this.showProgress(true))];
 		this.render();
 	}
 
@@ -82,14 +82,15 @@ export class SetupModal extends Modal {
 		}
 	}
 
-	private showProgress(): void {
+	/** The speed counts from the first news of this download, as what was there before may be from an earlier one. */
+	private showProgress(news = false): void {
 		if (!this.progress) return;
 		const { bytes } = this.plugin.download;
 		const now = performance.now();
-		const from = (this.progress.from ??= { time: now, bytes });
-		const seconds = (now - from.time) / 1000;
-		const minutesLeft = Math.ceil((DOWNLOAD_BYTES - bytes) / ((bytes - from.bytes) / seconds) / 60);
-		const left = seconds < 5 || !Number.isFinite(minutesLeft) ? '' : `, about ${minutesLeft} min left`;
+		const from = news ? (this.progress.from ??= { time: now, bytes }) : this.progress.from;
+		const seconds = from ? (now - from.time) / 1000 : 0;
+		const minutesLeft = from ? Math.ceil((DOWNLOAD_BYTES - bytes) / ((bytes - from.bytes) / seconds) / 60) : NaN;
+		const left = seconds < 5 || !(minutesLeft > 0 && Number.isFinite(minutesLeft)) ? '' : `, about ${minutesLeft} min left`;
 		this.progress.text.setText(percent(bytes) + left);
 		this.progress.bar.setValue((bytes / DOWNLOAD_BYTES) * 100);
 	}
