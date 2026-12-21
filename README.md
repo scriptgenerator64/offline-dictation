@@ -10,7 +10,7 @@ It's free, and you don't need an account or an API key.
 
 With voice plugins, you used to have to choose; accurate but your voice gets sent to the cloud, or local with many more mistakes, or too slow to run on mobile.
 
-Then in December 2026, Cohere released a small speech model that [gets fewer words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while using multiple orders of magnitude less compute. This is a breakthrough.
+Then in December 2026, Cohere released a small speech model that [gets fewer words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while running about 40 times faster. This is a breakthrough.
 
 This plugin runs a compressed copy of that model right inside Obsidian, on your phone or computer. It transcribes while you talk, so when you stop, your text is there almost instantly. The performance is top-notch, even on an old iPhone 13 running in low power mode.
 

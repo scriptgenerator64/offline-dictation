@@ -135,6 +135,7 @@ export default class OfflineDictation extends Plugin {
 		this.unwanted = false;
 		try {
 			await dictation.start(() => {
+				if (!this.busy && this.dictation !== dictation) return; // Already stopped, so toggle() would start a new one.
 				new Notice('The microphone went away, so the recording stopped.');
 				void this.toggle();
 			});
@@ -168,6 +169,7 @@ export default class OfflineDictation extends Plugin {
 		} catch (error) {
 			// The engine closes itself when it fails. Closing it here would also fail a recording still being transcribed.
 			const failed = `Transcription failed: ${messageOf(error)}`;
+			this.installed = await isInstalled(); // If the model is gone, the next press opens the setup.
 			try {
 				const path = await this.app.fileManager.getAvailablePathForAttachment('Dictation.wav');
 				await this.app.vault.createBinary(path, encodeWav(concat(dictation.audio)));

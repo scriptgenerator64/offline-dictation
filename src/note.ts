@@ -36,11 +36,12 @@ export async function insert(app: App, { file, editor }: Target, text: string): 
 function write(editor: Editor, text: string): void {
 	// A table cell has an editor of its own while it's edited, and text written into the note under it would be lost.
 	const { activeCM: cell, cm } = editor as Editor & { activeCM?: EditorView; cm?: EditorView };
-	if (cell && cell !== cm) return writeCell(cell, text);
+	// If another plugin replaced the note's text, the cell may be gone from the screen, and what's written there is lost.
+	if (cell && cell !== cm && cell.dom.isConnected) return writeCell(cell, text);
 	const content = editor.getValue();
 	const start = getFrontMatterInfo(content).contentStart;
 	// Never into the note's properties: text there would break them, so it goes just below.
-	const from = Math.max(editor.posToOffset(editor.getCursor('to')), start);
+	const from = Math.max(cursorEnd(cm, content, editor.posToOffset(editor.getCursor('to'))), start);
 	const line = content.slice(content.lastIndexOf('\n', from - 1) + 1, from);
 	// A note of properties alone may end on their closing line. Then the text starts the next one.
 	const fence = from === start && line ? '\n' : '';
@@ -52,9 +53,19 @@ function write(editor: Editor, text: string): void {
 /** In a cell the text never gets a line of its own: a line break would end the table's row. */
 function writeCell(cell: EditorView, text: string): void {
 	const { doc, selection } = cell.state;
-	const { to } = selection.main;
+	const to = cursorEnd(cell, doc.toString(), selection.main.to);
 	const { added, cursor } = fit(doc.sliceString(0, to) || ' ', doc.sliceString(to), text);
 	cell.dispatch({ changes: { from: to, insert: added }, selection: { anchor: to + cursor } });
+}
+
+/**
+ * In Vim's normal mode the cursor is on a character, not between two, so the text goes after that one, like Vim's "a".
+ * Not at the start of a line, where the text gets a line of its own.
+ */
+function cursorEnd(view: EditorView | undefined, content: string, at: number): number {
+	const vim = (view as { cm?: { state: { vim?: { insertMode: boolean; visualMode: boolean } } } } | undefined)?.cm?.state.vim;
+	if (!vim || vim.insertMode || vim.visualMode || !at || content[at - 1] === '\n' || content[at] === '\n') return at;
+	return at + (new Intl.Segmenter().segment(content.slice(at)).containing(0)?.segment.length ?? 0); // An emoji can be many characters.
 }
 
 /** With no note open, the text goes into today's daily note, or into a new note if daily notes are turned off. */
