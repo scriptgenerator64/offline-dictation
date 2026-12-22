@@ -88,7 +88,9 @@ export class Nano {
 				past[`past_k_${i}`] = output[`present_k_${i}`]!;
 				past[`past_v_${i}`] = output[`present_v_${i}`]!;
 			}
-			const next = argmax((output['logits'] as TypedTensor<'float32'>).data);
+			const scores = (output['logits'] as TypedTensor<'float32'>).data;
+			const next = argmax(scores);
+			if (Number.isNaN(scores[next])) throw new Error('The model gave no usable answer'); // A broken GPU can answer with NaN, not an error.
 			if (next === end) break;
 			tokens.push(next);
 			input = [next];
