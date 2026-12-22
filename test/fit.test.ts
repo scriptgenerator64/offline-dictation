@@ -55,6 +55,52 @@ test('before a table or a line of dashes, the text gets a blank line too', () =>
 	assert.deepEqual(fit('', '- item', 'Hello there.'), { added: 'Hello there.\n', cursor: 'Hello there.'.length });
 });
 
+/** Like put(), in a whole note, one text after another. */
+function putAll(note: string, ...texts: string[]): string {
+	return texts.reduce((now, text) => {
+		const [before = '', after = ''] = now.split('|');
+		const lines = before.split('\n');
+		const [rest = '', below = ''] = after.split('\n');
+		const { added, cursor } = fit(lines.at(-1)!, rest, text, { above: lines.at(-2) ?? '', below });
+		return `${before}${added.slice(0, cursor)}|${added.slice(cursor)}${after}`;
+	}, note);
+}
+
+test('where a paragraph starts, a blank line keeps the text apart from the next one', () => {
+	const said = ['One said.', 'Two said.', 'Three said.'];
+	const all = 'One said. Two said. Three said.|';
+	for (const next of ['Second paragraph.', '3. third', '[^1]: note', '    code', '**Bold** start', '#tag', '---']) {
+		for (const above of ['', 'First.\n\n', '# Title\n']) {
+			assert.equal(putAll(`${above}|${next}`, ...said), `${above}${all}\n\n${next}`);
+			assert.equal(putAll(`${above}|\n${next}`, ...said), `${above}${all}\n\n${next}`);
+		}
+	}
+	for (const next of ['# Title', '- item', '- [ ] task', '* item', '1. one', '> quote', '```js']) {
+		assert.equal(putAll(`|${next}`, ...said), `${all}\n${next}`);
+		assert.equal(putAll(`|\n${next}`, ...said), `${all}\n${next}`);
+	}
+	assert.equal(putAll('|\n\nNext.', ...said), `${all}\n\nNext.`);
+});
+
+test('between lines that follow each other, the text is one more line', () => {
+	assert.equal(putAll('First.\n|Second.', 'Hello there.'), 'First.\nHello there.|\nSecond.');
+	assert.equal(putAll('First.\n|\nSecond.', 'Hello there.'), 'First.\nHello there.|\nSecond.');
+	assert.equal(putAll('First.\n|\n---', 'Hello there.'), 'First.\nHello there.|\n\n---');
+});
+
+test('a heading: the first text is the heading, the next goes under it', () => {
+	assert.equal(putAll('# |', 'Shopping list.', 'Buy milk.', 'And eggs.'), '# Shopping list\nBuy milk. And eggs.|');
+	assert.equal(putAll('## Ideas|\nOld text.', 'A new one.'), '## Ideas\nA new one.|\n\nOld text.');
+	assert.equal(putAll('## Ideas|\n- old', 'A new one.'), '## Ideas\nA new one.|\n- old');
+	assert.equal(putAll('# Trip to |', 'The coast.'), '# Trip to the coast|');
+	assert.equal(putAll('# |', 'What now?'), '# What now?|');
+	assert.equal(putAll('# |', 'One thing. Then another.'), '# One thing. Then another.|');
+	assert.equal(putAll('# Trip to| in May', 'The U.S.'), '# Trip to the U.S.| in May');
+	assert.equal(putAll('#tag|', 'Hello there.'), '#tag hello there.|');
+	// A table cell has no lines around it, and must never get a line break.
+	assert.equal(put('# of people|', 'Twelve.'), '# of people twelve.|');
+});
+
 test('an abbreviation keeps its capitals', () => {
 	assert.equal(put('Trade between|', 'U.S. and Canada.'), 'Trade between U.S. and Canada.|');
 });

@@ -90,11 +90,24 @@ export function join(pieces: Transcript[]): string {
 	}, '');
 }
 
+const HEADING = /^ {0,3}#{1,6}\s/;
+/** What Markdown keeps apart from a line of text above it: a heading, a quote, a code block, or a list, unless it's numbered from another number than 1. */
+const APART = /^ {0,3}(#{1,6}\s|>|```|~~~|([-*+]|1[.)])\s)/;
+
 /**
  * What goes in at a cursor with `line` before it on its line and `rest` after it, and where in that the cursor ends.
+ * `around` is the line above and the line below. A table cell has none, as a line break would end the table's row.
  * The model starts every text with a capital and ends it with a full stop, as it cannot see the note.
  */
-export function fit(line: string, rest: string, text: string): { added: string; cursor: number } {
+export function fit(line: string, rest: string, text: string, around?: { above: string; below: string }): { added: string; cursor: number } {
+	if (around && !rest && HEADING.test(line)) {
+		// After a finished heading, the text goes under it. A space at the end, as in "# Trip to ", means there's more to come.
+		if (/\S$/.test(line)) {
+			const under = fit('', '', text, { above: line, below: around.below });
+			return { added: `\n${under.added}`, cursor: under.cursor + 1 };
+		}
+		text = text.replace(/(?<![.。?!？！]\S*\s.*|[.。]\S*)[.。]$/u, ''); // A heading has no full stop, unless it's more than one sentence.
+	}
 	let said = text;
 	// After an unfinished sentence, the text carries it on: no capital, unless the word has one of its own ("I",
 	// "NASA", "GitHub"), and no full stop if the line goes on. The sentence may end in a link or formatting, as in
@@ -107,7 +120,13 @@ export function fit(line: string, rest: string, text: string): { added: string; 
 	const added = (/(^|\s)[*_=~`$"]+$/.test(line) ? '' : gap(line, said)) + said;
 	// At the start of a line that has text, such as a heading, the text gets a line of its own instead of running into it.
 	// Before a table, or a line of - or =, also a blank line: else the table would not show, and the line would make a heading of the text.
-	if (!line && rest) return { added: added + (/^(\||[-=]+\s*$)/.test(rest) ? '\n\n' : '\n'), cursor: added.length };
+	// Where a paragraph starts, also before the next paragraph, or the two would be one.
+	if (!line) {
+		const after = rest || (around?.below ?? '');
+		const opens = around && (!around.above.trim() || HEADING.test(around.above));
+		const blank = /^(\||[-=]+\s*$)/.test(after) || (opens && after.trim() && !APART.test(after));
+		return { added: added + (rest ? '\n' : '') + (blank ? '\n' : ''), cursor: added.length };
+	}
 	// A space before what follows, unless it is a space, a mark that ends a word, or a formatting mark straight after a
 	// word, which closes it: "==very|==" stays highlighted, while "See |==this==" gets its space.
 	const closes = /\S$/.test(line) && /^[*_=~`$"]/.test(rest);

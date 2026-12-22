@@ -45,7 +45,9 @@ function write(editor: Editor, text: string): void {
 	const line = content.slice(content.lastIndexOf('\n', from - 1) + 1, from);
 	// A note of properties alone may end on their closing line. Then the text starts the next one.
 	const fence = from === start && line ? '\n' : '';
-	const { added, cursor } = fit(fence ? '' : line, content.slice(from).split('\n', 1)[0]!, text);
+	const above = content.slice(start, from - line.length).split('\n').at(-2) ?? '';
+	const [rest = '', below = ''] = content.slice(from).split('\n', 2);
+	const { added, cursor } = fit(fence ? '' : line, rest, text, { above, below });
 	editor.replaceRange(fence + added, editor.offsetToPos(from));
 	editor.setCursor(editor.offsetToPos(from + fence.length + cursor - (inVimNormalMode(cm) ? 1 : 0)));
 }
