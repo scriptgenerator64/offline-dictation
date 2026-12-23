@@ -10,9 +10,9 @@ Free, private speech to text. No cloud, no account, no API key.
 
 Voice plugins used to make you choose. The accurate ones sent your voice to the cloud. The local ones made many more mistakes, or were too slow for a phone.
 
-Then in December 2026, Cohere released a small speech model that [gets about 30% fewer English words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while running over 40x faster. This is a breakthrough.
+Then in December 2026, Cohere released two new speech models. The small one [gets about 30% fewer English words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while running over 40x faster. This is a breakthrough.
 
-This plugin runs a compressed copy of that model right inside Obsidian, on your phone or computer. It transcribes while you talk, so when you stop, your text is there almost instantly, even on an old iPhone 13 in low power mode.
+This plugin runs compressed copies of both right inside Obsidian, on your phone or computer. It transcribes while you talk. With the small one, your text is there almost instantly when you stop, even on an old iPhone 13 in low power mode.
 
 ## How to use
 
@@ -32,7 +32,7 @@ Switch any time in the plugin's settings.
 - Your voice never leaves your device. The plugin goes online only to download a speech model from Hugging Face.
 - It adds punctuation and drops the “um”.
 - It works on iPhone, iPad, Android, Windows, Mac and Linux.
-- It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. Its menus follow Obsidian's language.
+- It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. Its menus come in those languages too.
 - On Obsidian Sync's Standard plan, install and update it on each device yourself. It's too big for that plan to sync.
 - On a phone, it takes over swiping down. You can change that in Obsidian's Toolbar settings, under Quick Action.
 - Before you uninstall, delete the speech models in the plugin's settings. Obsidian doesn't delete them for you.

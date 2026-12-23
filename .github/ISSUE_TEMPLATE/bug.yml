@@ -23,6 +23,14 @@ body:
       placeholder: Obsidian 1.12.7, Offline Dictation 0.5.0
     validations:
       required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Speech model
+      options:
+        - Nano
+        - Full
+        - Not sure
   - type: input
     id: language
     attributes:
