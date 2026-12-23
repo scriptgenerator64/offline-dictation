@@ -34,7 +34,7 @@ Switch any time in the plugin's settings.
 - It works on iPhone, iPad, Android, Windows, Mac and Linux.
 - It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. Its menus come in those languages too.
 - On Obsidian Sync's Standard plan, install and update it on each device yourself. It's too big for that plan to sync.
-- On a phone, it takes over swiping down. You can change that in Obsidian's Toolbar settings, under Quick Action.
+- On a phone, it takes over swiping down. You can change that in Obsidian's settings, under “Pull-down command” (“Quick Action” in older versions).
 - Before you uninstall, delete the speech models in the plugin's settings. Obsidian doesn't delete them for you.
 
 ## Open source

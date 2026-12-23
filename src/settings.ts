@@ -25,7 +25,7 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 	constructor(app: App, plugin: OfflineDictation) {
 		super(app, plugin);
 		this.plugin = plugin;
-		plugin.registerEvent(plugin.events.on('change', () => this.containerEl.isShown() && this.refresh()));
+		plugin.registerEvent(plugin.events.on('change', () => this.refresh()));
 	}
 
 	getSettingDefinitions(): Row[] {
@@ -111,8 +111,9 @@ export class OfflineDictationSettingTab extends PluginSettingTab {
 		new SetupModal(this.app, this.plugin, model).open();
 	}
 
+	/** From 1.13 on, Obsidian keeps the rows, and shows the old ones when the tab opens unless it hears of a change. */
 	private refresh(): void {
 		if (requireApiVersion('1.13.0')) this.update();
-		else this.display();
+		else if (this.containerEl.isShown()) this.display();
 	}
 }

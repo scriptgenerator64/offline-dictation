@@ -9,7 +9,7 @@ import { messageOf, type ModelName, SAMPLE_RATE } from './protocol.ts';
 import { concat } from './segmenter.ts';
 import { DEFAULT_SETTINGS, type Settings, OfflineDictationSettingTab } from './settings.ts';
 import { t } from './i18n.ts';
-import { SetupModal, trigger } from './setup.ts';
+import { HowToModal, SetupModal, trigger } from './setup.ts';
 import { encodeWav } from './wav.ts';
 
 // The loaded model takes about half a gigabyte, which phones want back quickly.
@@ -73,11 +73,16 @@ export default class OfflineDictation extends Plugin {
 				return true;
 			},
 		});
-		// The first time, the setup opens by itself. After that, only when a recording needs it.
-		if (!this.installed.nano && !this.app.loadLocalStorage(WELCOMED)) {
+		// The first time in a vault, the setup opens by itself. After that, only when a recording needs it.
+		if (!this.app.loadLocalStorage(WELCOMED)) {
 			this.app.workspace.onLayoutReady(() => {
 				this.app.saveLocalStorage(WELCOMED, true);
-				new SetupModal(this.app, this).open();
+				if (!this.installed.nano) new SetupModal(this.app, this).open();
+				else if (!trigger.isOn(this.app)) {
+					// Another vault downloaded the model, but shortcuts and swipes belong to one vault.
+					trigger.turnOn(this.app);
+					new HowToModal(this.app).open();
+				}
 			});
 		}
 		// In the background, timers stand still, and phones first close the apps that hold the most memory.

@@ -159,7 +159,7 @@ export class SetupModal extends Modal {
 }
 
 /** Shows how to start and stop, once, after the setup. */
-class HowToModal extends Modal {
+export class HowToModal extends Modal {
 	onOpen(): void {
 		const { app, contentEl } = this;
 		this.modalEl.addClass('offline-dictation-setup');
