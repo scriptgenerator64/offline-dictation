@@ -1,6 +1,6 @@
 # Offline Dictation
 
-**Like Whisper, but local.** Talk, and your words land in your note. On your phone too.
+**Like Whisper, but local. On your phone too.** Talk, and your words land in your note.
 
 It's free, and you don't need an account or an API key.
 
@@ -10,9 +10,9 @@ It's free, and you don't need an account or an API key.
 
 Voice plugins used to make you choose. The accurate ones sent your voice to the cloud. The local ones made many more mistakes, or were too slow for a phone.
 
-Then in December 2026, Cohere released a small speech model that [gets fewer words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while running over 40x faster. This is a breakthrough.
+Then in December 2026, Cohere released a small speech model that [gets about 30% fewer English words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results) while running over 40x faster. This is a breakthrough.
 
-This plugin runs a compressed copy of that model right inside Obsidian, on your phone or computer. It transcribes while you talk, so when you stop, your text is there almost instantly. The performance is top-notch, even on an old iPhone 13 running in low power mode.
+This plugin runs a compressed copy of that model right inside Obsidian, on your phone or computer. It transcribes while you talk, so when you stop, your text is there almost instantly, even on an old iPhone 13 in low power mode.
 
 ## How to use
 
