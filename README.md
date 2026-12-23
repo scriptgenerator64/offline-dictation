@@ -1,6 +1,6 @@
 # Offline Dictation
 
-**Like Whisper, but local. On your phone too.** Talk, and your words land in your note, with punctuation and without the “um”.
+**Talk instead of typing. On your phone too.** Your words land in your note, with punctuation and without the “um”.
 
 Free. No cloud, no account, no API key.
 
@@ -12,11 +12,11 @@ This plugin runs a compressed copy of it right inside Obsidian. When you stop ta
 
 ## How to use
 
-On a phone, swipe down from the title bar. On a computer, press **Alt+Q** (**⌥Q** on a Mac). Talk, then do it again to stop.
+On an iPhone or Android phone, swipe down from the title bar. On a computer, press **Alt+Q** (**⌥Q** on a Mac). Talk, then do it again to stop.
 
 ## Good to know
 
-- The plugin never sends your voice anywhere. It goes online only to download its speech model from Hugging Face.
+- It works offline and never sends your voice anywhere. It goes online only to download its speech model (256 MB) from Hugging Face.
 - It knows 14 languages and detects yours: Arabic, Chinese (Mandarin), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
 - Want even fewer mistakes? Pick the bigger model, Full. It's slower, and needs a powerful device.
 - On a phone, it takes over swiping down. You can change that in Obsidian's settings.
