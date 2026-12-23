@@ -1,20 +1,25 @@
 import { gunzip } from '../gzip.ts';
+import type { ModelName } from '../protocol.ts';
 
 /**
- * The model's weights, downloaded once into the app's private storage (OPFS).
+ * The weights of the models, downloaded once into the app's private storage (OPFS).
  * They stay out of the vault, so they are never synced. Runs in a worker only.
  */
-const MODEL = 'https://huggingface.co/coedsterm3/cohere-transcribe-2-nano-parts/resolve/49375b009965d324d09312cde06f9b08237cb8b6';
+const SOURCES: Record<ModelName, string> = {
+	nano: 'https://huggingface.co/coedsterm3/cohere-transcribe-2-nano-parts/resolve/49375b009965d324d09312cde06f9b08237cb8b6',
+	full: 'https://huggingface.co/coedsterm3/cohere-transcribe-2-parts/resolve/4a208d4aea60185bff3a2502a8c8416fc1bf5192',
+};
 
 /** File sizes in bytes. */
-const FILES = { 'decoder_int8.onnx': 92517497, 'encoder_q4.onnx': 240120365 };
+const FILES: Record<ModelName, Record<string, number>> = {
+	nano: { 'decoder_int8.onnx': 92517497, 'encoder_q4.onnx': 240120365 },
+	full: { 'full_decoder_int8.onnx': 277352448, 'full_encoder_q4.onnx': 1266173818 },
+};
 
-export type FileName = keyof typeof FILES;
+/** What a model's download transfers. */
+export const DOWNLOAD_BYTES: Record<ModelName, number> = { nano: 255770780, full: 1222150363 };
 
-const NAMES = Object.keys(FILES) as FileName[];
-/** What the model takes on the device, and what its download transfers. */
-export const MODEL_BYTES = NAMES.reduce((sum, name) => sum + FILES[name], 0);
-export const DOWNLOAD_BYTES = 255770780;
+const bytesOf = (model: ModelName) => Object.values(FILES[model]).reduce((sum, size) => sum + size, 0);
 const FOLDER = 'offline-dictation';
 /** Each file is hosted in parts of this size, gzipped one by one. Made by scripts/make-model-parts.py. */
 const PART = 8 * 1024 * 1024;
@@ -24,52 +29,56 @@ async function folder(): Promise<FileSystemDirectoryHandle> {
 	return (await navigator.storage.getDirectory()).getDirectoryHandle(FOLDER, { create: true });
 }
 
-/** Whether the whole model is there. Unlike the rest, this also works outside a worker. */
-export async function isInstalled(): Promise<boolean> {
-	try {
-		const dir = await folder();
-		const files = await Promise.all(NAMES.map(async (name) => (await dir.getFileHandle(name)).getFile()));
-		return files.every((file, i) => file.size === FILES[NAMES[i]!]);
-	} catch {
-		return false;
+/** Which models are complete, and what all files take, unfinished downloads included. Unlike the rest, this also works outside a worker. */
+export async function onDevice(): Promise<{ installed: Record<ModelName, boolean>; bytes: number }> {
+	const installed = { nano: true, full: true };
+	let bytes = 0;
+	const dir = await folder().catch(() => undefined);
+	for (const model of ['nano', 'full'] as const) {
+		for (const [name, size] of Object.entries(FILES[model])) {
+			const file = await dir?.getFileHandle(name).then((handle) => handle.getFile()).catch(() => undefined);
+			bytes += file?.size ?? 0;
+			if (file?.size !== size) installed[model] = false;
+		}
 	}
+	return { installed, bytes };
 }
 
 export async function removeAll(): Promise<void> {
 	const dir = await folder();
-	for (const name of NAMES) await dir.removeEntry(name).catch(() => {});
+	for (const name of Object.values(FILES).flatMap((files) => Object.keys(files))) await dir.removeEntry(name).catch(() => {});
 }
 
 /** Downloads what is missing, and reports how much of everything is there, from 0 to 1. */
-export async function install(onProgress: (done: number) => void): Promise<void> {
+export async function install(model: ModelName, onProgress: (done: number) => void): Promise<void> {
 	if (typeof DecompressionStream === 'undefined' || !navigator.storage?.getDirectory) throw new Error(TOO_OLD);
 	const dir = await folder();
 	let before = 0;
-	for (const name of NAMES) {
-		await download(dir, name, (bytes) => onProgress((before + bytes) / MODEL_BYTES));
-		before += FILES[name];
+	for (const [name, size] of Object.entries(FILES[model])) {
+		await download(dir, `${SOURCES[model]}/${name}`, name, size, (bytes) => onProgress((before + bytes) / bytesOf(model)));
+		before += size;
 	}
 }
 
 /** Engines from before 2023 lack what the model needs, so it would download for nothing. */
-export const TOO_OLD = 'This device is too old for the speech model. It needs iOS 16.4, a 2023 Android System WebView, or a newer Obsidian installer.';
+export const TOO_OLD = 'The software is too old';
 
 /**
  * Phones drop connections whenever the app leaves the screen, so a download that stops
  * carries on with the part it was at. It gives up when one part fails five times.
  */
-async function download(dir: FileSystemDirectoryHandle, name: FileName, onBytes: (bytes: number) => void): Promise<void> {
+async function download(dir: FileSystemDirectoryHandle, url: string, name: string, total: number, onBytes: (bytes: number) => void): Promise<void> {
 	const file = await (await dir.getFileHandle(name, { create: true })).createSyncAccessHandle();
 	try {
 		if (typeof file.getSize() !== 'number') throw new Error(TOO_OLD); // Older engines answer with a Promise.
-		if (file.getSize() > FILES[name]) file.truncate(0); // Not this model's file, so it starts again.
-		for (let failures = 0; file.getSize() < FILES[name]; ) {
+		if (file.getSize() > total) file.truncate(0); // Not this model's file, so it starts again.
+		for (let failures = 0; file.getSize() < total; ) {
 			const number = Math.floor(file.getSize() / PART);
 			const at = number * PART;
-			const size = Math.min(PART, FILES[name] - at);
+			const size = Math.min(PART, total - at);
 			let part: Uint8Array;
 			try {
-				part = new Uint8Array(await fetchPart(`${MODEL}/${name}.${number}.gz`, (done) => onBytes(at + done * size)));
+				part = new Uint8Array(await fetchPart(`${url}.${number}.gz`, (done) => onBytes(at + done * size)));
 				if (part.length !== size) throw new Error(`Part ${number} of ${name} has the wrong size`);
 				failures = 0;
 			} catch (error) {
@@ -118,7 +127,7 @@ async function fetchPart(url: string, onProgress: (done: number) => void): Promi
  * ONNX Runtime only asks external data for its length and for one tensor at a time,
  * so the weights never sit in JavaScript memory as well as in the runtime.
  */
-export async function openLazily(name: FileName): Promise<{ data: Uint8Array; close: () => void }> {
+export async function openLazily(name: string): Promise<{ data: Uint8Array; close: () => void }> {
 	// Read-only lets two open vaults load at once, where the browser supports it.
 	const file = await (await folder()).getFileHandle(name);
 	const handle = await file.createSyncAccessHandle({ mode: 'read-only' });

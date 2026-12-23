@@ -1,7 +1,7 @@
 {
 	"id": "offline-dictation",
 	"name": "Offline Dictation",
-	"version": "0.4.1",
+	"version": "0.5.0",
 	"minAppVersion": "1.8.7",
 	"description": "Private, offline voice to text on desktop and mobile. More accurate than Whisper, and fast even on a phone.",
 	"author": "scriptgenerator64",

@@ -1,10 +1,13 @@
 import type { TranscribeOptions, Transcript } from './engine/nano.ts';
 
+/** Cohere Transcribe 2 Nano and Cohere Transcribe 2. The big one needs more memory and time, and makes fewer mistakes. */
+export type ModelName = 'nano' | 'full';
+
 export interface Requests {
-	install: { params: undefined; result: void };
+	install: { params: ModelName; result: void };
 	remove: { params: undefined; result: void };
-	/** Takes ONNX Runtime's WebAssembly file, and whether to look for a graphics processor. Says whether that was in vain. */
-	load: { params: { runtime: ArrayBuffer; gpu: boolean }; result: boolean };
+	/** Takes the model, ONNX Runtime's WebAssembly file, and whether to look for a graphics processor. Says whether that was in vain. */
+	load: { params: { model: ModelName; runtime: ArrayBuffer; gpu: boolean }; result: boolean };
 	transcribe: {
 		params: { audio: Float32Array; options: TranscribeOptions };
 		result: Transcript;
@@ -32,19 +35,4 @@ export function messageOf(error: unknown): string {
 /** What the model hears: mono samples at this rate. */
 export const SAMPLE_RATE = 16000;
 
-export const LANGUAGES = {
-	ar: 'Arabic',
-	zh: 'Chinese',
-	nl: 'Dutch',
-	en: 'English',
-	fr: 'French',
-	de: 'German',
-	el: 'Greek',
-	it: 'Italian',
-	ja: 'Japanese',
-	ko: 'Korean',
-	pl: 'Polish',
-	pt: 'Portuguese',
-	es: 'Spanish',
-	vi: 'Vietnamese',
-} as const;
+export const LANGUAGES = ['ar', 'zh', 'nl', 'en', 'fr', 'de', 'el', 'it', 'ja', 'ko', 'pl', 'pt', 'es', 'vi'] as const;

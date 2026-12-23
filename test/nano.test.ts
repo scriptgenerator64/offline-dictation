@@ -9,7 +9,7 @@ function answering(...scores: number[]): Promise<{ text: string }> {
 	const cache = Object.fromEntries([0, 1, 2, 3].flatMap((i) => [`present_k_${i}`, `present_v_${i}`]).map((name) => [name, tensor(new Float32Array(0))]));
 	const decoder = { run: async () => ({ logits: tensor(Float32Array.from(scores)), ...cache }) };
 	const tokenizer = { id: () => 1, decode: () => '', timingClassCount: 1, timingClasses: () => [] };
-	const nano = new Nano(class { dispose() {} } as never, encoder as never, decoder as never, tokenizer as never);
+	const nano = new Nano(class { dispose() {} } as never, encoder as never, decoder as never, tokenizer as never, 4);
 	return nano.transcribe(new Float32Array(16000), { language: 'en', style: 'clean' });
 }
 

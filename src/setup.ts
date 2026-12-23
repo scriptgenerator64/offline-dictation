@@ -1,14 +1,17 @@
-import { type App, type EventRef, type Hotkey, Modal, Platform, ProgressBarComponent, Setting, setIcon } from 'obsidian';
+import { type App, type EventRef, type Hotkey, Modal, Platform, ProgressBarComponent, Setting } from 'obsidian';
 import type OfflineDictation from './main.ts';
 import { DOWNLOAD_BYTES, TOO_OLD } from './engine/files.ts';
+import { percent, size, t } from './i18n.ts';
+import type { ModelName } from './protocol.ts';
 
 const COMMAND = 'offline-dictation:toggle-recording';
-const percent = (done: number) => `${Math.floor(done * 100)}%`;
 
 /** Parts of Obsidian that have no public API. */
 type Internals = App & {
 	vault: { getConfig(key: string): unknown; setConfig(key: string, value: unknown): void };
 	hotkeyManager: {
+		customKeys?: Record<string, Hotkey[] | undefined>;
+		defaultKeys?: Record<string, Hotkey[] | undefined>;
 		getHotkeys(id: string): Hotkey[] | undefined;
 		setHotkeys(id: string, hotkeys: Hotkey[]): void;
 		printHotkeyForCommand(id: string): string;
@@ -17,122 +20,188 @@ type Internals = App & {
 	setting: { open(): void; openTabById(id: string): { setQuery(query: string): void } };
 };
 
-/** The two steps from a new device to working dictation. Each shows whether it is done. */
+/** What starts and stops a recording: a shortcut on computers, a swipe on phones and tablets. */
+export const trigger = {
+	/** The shortcut's keys, or none if there is no shortcut. */
+	keys(app: App): string {
+		return (app as Internals).hotkeyManager.printHotkeyForCommand(COMMAND);
+	},
+	isOn(app: App): boolean {
+		return Platform.isMobile ? (app as Internals).vault.getConfig('mobilePullAction') === COMMAND : trigger.keys(app) !== '';
+	},
+	/** Leaves a shortcut alone that is there already, and never takes Alt+Q from another command. */
+	turnOn(app: App): void {
+		const { vault, hotkeyManager } = app as Internals;
+		if (Platform.isMobile) return vault.setConfig('mobilePullAction', COMMAND);
+		const all = { ...hotkeyManager.defaultKeys, ...hotkeyManager.customKeys };
+		const taken = Object.values(all).some((keys) => keys?.some(({ modifiers, key }) => key.toUpperCase() === 'Q' && modifiers.join() === 'Alt'));
+		if (trigger.isOn(app) || taken) return;
+		hotkeyManager.setHotkeys(COMMAND, [{ modifiers: ['Alt'], key: 'Q' }]);
+		void hotkeyManager.save();
+	},
+	/** In one sentence. */
+	howTo(app: App): string {
+		if (Platform.isMobile) return t('readySwipe');
+		return trigger.isOn(app) ? t('readyPress', { keys: trigger.keys(app) }) : t('readyShortcut');
+	},
+	change(app: App): void {
+		const { setting } = app as Internals;
+		setting.open();
+		setting.openTabById('hotkeys').setQuery('Offline Dictation');
+	},
+};
+
+export const MODELS: Record<ModelName, string> = { nano: 'Cohere Transcribe 2 Nano', full: 'Cohere Transcribe 2 Full' };
+
+/** A model, and what choosing it downloads. The big model brings Nano along, which steps in if it fails. */
+function describe(model: ModelName, installed: Record<ModelName, boolean>): string {
+	const needed = (['nano', 'full'] as const).filter((name) => (name === 'nano' || name === model) && !installed[name]);
+	const bytes = needed.reduce((sum, name) => sum + DOWNLOAD_BYTES[name], 0);
+	return t('withSize', { text: t(`${model}Desc`), size: size(bytes) });
+}
+
+/** Downloads a model: on a new device the one that is picked, and later the big one. Then shows how to use it. */
 export class SetupModal extends Modal {
 	private readonly plugin: OfflineDictation;
-	private readonly onDone: () => void;
+	private choice: ModelName;
+	/** Dictation works already, and this is about the big model only. */
+	private readonly upgrade: boolean;
 	private refs: EventRef[] = [];
 	private progress: { bar: ProgressBarComponent; text: HTMLElement; from: { time: number; done: number } | undefined } | undefined;
 
-	constructor(app: App, plugin: OfflineDictation, onDone: () => void = () => {}) {
+	constructor(app: App, plugin: OfflineDictation, choice: ModelName = 'nano') {
 		super(app);
 		this.plugin = plugin;
-		this.onDone = onDone;
+		this.choice = plugin.download.running || plugin.download.error ? plugin.download.model : choice;
+		this.upgrade = plugin.installed.nano && this.choice === 'full';
 	}
 
 	onOpen(): void {
-		this.setTitle('Set up Offline Dictation');
+		this.setTitle(this.upgrade ? t('getModel', { model: MODELS.full }) : t('setupTitle'));
+		this.modalEl.addClass('offline-dictation-setup');
 		const { events } = this.plugin;
 		this.refs = [events.on('change', () => this.render()), events.on('progress', () => this.showProgress(true))];
+		this.plugin.setupOpen = true;
 		this.render();
 	}
 
 	onClose(): void {
 		for (const ref of this.refs) this.plugin.events.offref(ref);
-		this.onDone();
+		this.plugin.setupOpen = false;
+		this.plugin.events.trigger('change');
 	}
 
 	private render(): void {
-		this.contentEl.empty();
+		const { contentEl, plugin } = this;
+		const { running, error, model } = plugin.download;
+		contentEl.empty();
 		this.progress = undefined;
-		this.downloadStep();
-		if (Platform.isMobile) this.swipeStep();
-		else this.hotkeyStep();
+		if (running) this.running();
+		else if (error === TOO_OLD) this.text(t('tooOld')); // Nothing to continue: the download can never work here.
+		else if (error) {
+			this.text(t('stoppedAt', { percent: percent(plugin.download.done) }));
+			button(contentEl, t('continue'), () => void plugin.install(model));
+		} else if (plugin.installed[this.choice]) {
+			this.close();
+			if (!this.upgrade) new HowToModal(this.app).open();
+		} else this.choose();
 	}
 
-	private step(name: string, done: boolean): Setting {
-		const setting = new Setting(this.contentEl).setName(name);
-		if (done) setIcon(setting.nameEl.createSpan({ cls: 'offline-dictation-done', attr: { 'aria-label': 'Done' } }), 'check');
-		return setting;
-	}
-
-	private downloadStep(): void {
-		const { plugin } = this;
-		const { running, done, error } = plugin.download;
-		const step = this.step('Download the speech model', plugin.installed);
-		if (plugin.installed) return;
-		if (running) {
-			step.setDesc('Keep Obsidian open.');
-			const text = step.descEl.createDiv({ cls: 'offline-dictation-progress' });
-			this.progress = { bar: new ProgressBarComponent(step.descEl), text, from: undefined };
-			this.showProgress();
-		} else if (error === TOO_OLD) {
-			step.setDesc(error); // Nothing to continue: the download can never work here.
-		} else {
-			const size = Math.round(DOWNLOAD_BYTES / 1e6);
-			step.setDesc(
-				error
-					? `Stopped at ${percent(done)}. Check your connection and free space, then continue. (${error})`
-					: `A one-time download of ${size} MB. After that, everything works offline.`,
-			);
-			step.addButton((button) =>
+	private choose(): void {
+		const { contentEl, plugin } = this;
+		if (this.upgrade) {
+			this.text(describe('full', plugin.installed));
+			button(contentEl, t('download'), () => void plugin.install('full'));
+			return;
+		}
+		this.text(t('pickModel'));
+		for (const model of ['nano', 'full'] as const) {
+			const row = new Setting(contentEl).setName(MODELS[model]).setDesc(describe(model, plugin.installed));
+			if (model === 'full') row.setClass('offline-dictation-full');
+			row.addButton((button) =>
 				button
-					.setButtonText(error ? 'Continue' : 'Download')
 					.setCta()
-					.onClick(() => void plugin.install()),
+					.setButtonText(t('download'))
+					.onClick(() => {
+						this.choice = model;
+						trigger.turnOn(this.app);
+						void plugin.install(model);
+					}),
 			);
 		}
+	}
+
+	private running(): void {
+		const { contentEl, plugin } = this;
+		const text = contentEl.createDiv({ cls: 'offline-dictation-progress' });
+		this.progress = { bar: new ProgressBarComponent(contentEl), text, from: undefined };
+		this.showProgress();
+		contentEl.createEl('p', { text: t('keepWriting'), cls: 'setting-item-description' });
+	}
+
+	private text(text: string): void {
+		this.contentEl.createEl('p', { text });
 	}
 
 	/** The speed counts from the first news of this download, as what was there before may be from an earlier one. */
 	private showProgress(news = false): void {
 		if (!this.progress) return;
-		const { done } = this.plugin.download;
+		const { done, checking } = this.plugin.download;
 		const now = performance.now();
 		const from = news ? (this.progress.from ??= { time: now, done }) : this.progress.from;
 		const seconds = from ? (now - from.time) / 1000 : 0;
 		const minutesLeft = from ? Math.ceil((1 - done) / ((done - from.done) / seconds) / 60) : NaN;
-		const left = seconds < 5 || !(minutesLeft > 0 && Number.isFinite(minutesLeft)) ? '' : `, about ${minutesLeft} min left`;
-		this.progress.text.setText(percent(done) + left);
+		const known = seconds >= 5 && minutesLeft > 0 && Number.isFinite(minutesLeft);
+		const text = known ? t('timeLeft', { percent: percent(done), minutes: minutesLeft }) : percent(done);
+		this.progress.text.setText(checking ? t('testing') : text);
 		this.progress.bar.setValue(done * 100);
 	}
+}
 
-	private swipeStep(): void {
-		const { vault } = this.app as Internals;
-		const done = vault.getConfig('mobilePullAction') === COMMAND;
-		const step = this.step('Swipe down to dictate', done);
-		step.setDesc(`Swipe down from the empty space in the title bar to start and stop recording.${done ? '' : ' Replaces your current pull-down action.'}`);
-		if (done) return;
-		step.addButton((button) => {
-			button.setButtonText('Turn on').onClick(() => {
-				vault.setConfig('mobilePullAction', COMMAND);
-				this.render();
+/** Shows how to start and stop, once, after the setup. */
+class HowToModal extends Modal {
+	onOpen(): void {
+		const { app, contentEl } = this;
+		this.modalEl.addClass('offline-dictation-setup');
+		if (!Platform.isMobile && !trigger.isOn(app)) {
+			this.setTitle(t('pickShortcut'));
+			contentEl.createEl('p', { text: t('shortcutTaken', { keys: Platform.isMacOS ? '⌥ Q' : 'Alt + Q', command: t('toggleRecording') }) });
+			button(contentEl, t('openList'), () => {
+				this.close();
+				trigger.change(app);
 			});
-			if (this.plugin.installed) button.setCta();
-		});
+			return;
+		}
+		if (Platform.isMobile) {
+			this.setTitle(t('swipeToTalk'));
+			const how = contentEl.createDiv({ cls: 'offline-dictation-how' });
+			drawSwipe(how);
+			how.createEl('p', { text: t('swipeToStop') });
+		} else {
+			const [before = '', after = ''] = t('pressToTalk', { keys: '\n' }).split('\n');
+			this.titleEl.appendText(before);
+			// Obsidian writes a Mac's keys as signs only, and not every keyboard has the sign for Option on it.
+			for (const key of trigger.keys(app).split(/ \+ | /)) this.titleEl.createEl('kbd', { text: key === '⌥' ? '⌥ Option' : key });
+			this.titleEl.appendText(after);
+			contentEl.createEl('p', { text: t('pressToStop') });
+		}
+		button(contentEl, t('gotIt'), () => this.close());
 	}
+}
 
-	private hotkeyStep(): void {
-		const { hotkeyManager, setting } = this.app as Internals;
-		const done = (hotkeyManager.getHotkeys(COMMAND) ?? []).length > 0;
-		const key = done ? hotkeyManager.printHotkeyForCommand(COMMAND) : Platform.isMacOS ? 'Option + Q' : 'Alt + Q';
-		const step = this.step(`${key} to dictate`, done);
-		step.setDesc(`Press ${key} to start and stop recording.`);
-		step.addButton((button) => {
-			if (done) {
-				button.setButtonText('Change').onClick(() => {
-					this.close();
-					setting.open();
-					setting.openTabById('hotkeys').setQuery('Offline Dictation');
-				});
-				return;
-			}
-			button.setButtonText('Turn on').onClick(() => {
-				hotkeyManager.setHotkeys(COMMAND, [{ modifiers: ['Alt'], key: 'Q' }]);
-				void hotkeyManager.save();
-				this.render();
-			});
-			if (this.plugin.installed) button.setCta();
-		});
-	}
+function button(parent: HTMLElement, text: string, onClick: () => void): void {
+	parent.createDiv({ cls: 'modal-button-container' }).createEl('button', { text, cls: 'mod-cta' }).onclick = onClick;
+}
+
+/** A few seconds that repeat: swipe, talk, swipe again, and the words are in the note. The timing is in styles.css. */
+function drawSwipe(parent: HTMLElement): void {
+	const svg = parent.createSvg('svg', { attr: { viewBox: '0 0 200 150', 'aria-hidden': 'true' } });
+	const add = (tag: 'path' | 'rect' | 'circle' | 'g', cls: string, attr: Record<string, string | number> = {}, into: SVGElement = svg) =>
+		into.createSvg(tag, { cls: `offline-dictation-${cls}`, attr });
+	add('path', 'phone', { d: 'M28 148V33A26 26 0 0 1 54 7h92a26 26 0 0 1 26 26v115' });
+	for (const cx of [50, 150]) add('circle', 'line', { cx, cy: 44, r: 6 });
+	[88, 100, 62].forEach((width, i) => add('rect', 'words', { x: 50, y: 76 + i * 20, width, height: 7, rx: 3.5 }));
+	const voice = add('g', 'voice');
+	for (let i = 0; i < 5; i++) add('rect', 'wave', { x: 74 + i * 11, y: 83, width: 6, height: 30, rx: 3 }, voice);
+	add('circle', 'finger', { cx: 100, cy: 44, r: 13 });
 }

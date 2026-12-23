@@ -1,5 +1,6 @@
 import { type App, type Editor, getFrontMatterInfo, MarkdownView, normalizePath, Notice, type TFile } from 'obsidian';
 import type { EditorView } from '@codemirror/view';
+import { t } from './i18n.ts';
 import { fit } from './segmenter.ts';
 
 /** Where a transcript goes. Decided when the recording stops, as the user may move on while it finishes. */
@@ -29,7 +30,7 @@ export async function insert(app: App, { file, editor }: Target, text: string): 
 	const note = file?.extension === 'md' ? file : await otherNote(app);
 	await app.vault.process(note, (content) => (content.trim() ? `${content.trimEnd()}\n\n${text}\n` : `${text}\n`));
 	// The text is in: a failure from here must not add it again.
-	if (note === file || !(await show(app, note).catch(() => false))) new Notice(`Added to the end of ${note.basename}.`);
+	if (note === file || !(await show(app, note).catch(() => false))) new Notice(t('addedTo', { note: note.basename }));
 }
 
 /** Inserts at the cursor, after any selected text, and puts the cursor after the text. */
@@ -93,7 +94,7 @@ async function show(app: App, note: TFile): Promise<boolean> {
 }
 
 function freePath({ fileManager, vault }: App): string {
-	const name = `${fileManager.getNewFileParent('').path}/Dictation`;
+	const name = `${fileManager.getNewFileParent('').path}/${t('newNote')}`;
 	let path = normalizePath(`${name}.md`);
 	for (let i = 1; vault.getAbstractFileByPath(path); i++) path = normalizePath(`${name} ${i}.md`);
 	return path;

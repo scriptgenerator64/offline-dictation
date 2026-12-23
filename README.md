@@ -16,20 +16,29 @@ This plugin runs a compressed copy of that model right inside Obsidian, on your 
 
 ## How to use
 
-1. In the plugin's settings, open **First-time setup**. Download the speech model (256 MB, once per device) and turn on the shortcut.
-2. Open a note. Swipe down on your phone from the empty space in the title bar, or press **Alt+Q** on your computer, and talk.
+1. Turn on the plugin, and setup opens. Pick a speech model and download it, once per device.
+2. Open a note. On a phone, swipe down from the title bar. On a computer, press **Alt+Q** (**⌥Q** on a Mac). Then talk.
 3. Do it again to stop. Your text is in the note.
+
+## Two speech models
+
+- **Cohere Transcribe 2 Nano** (256 MB) is small and fast, even on a phone. Not sure? Pick this one.
+- **Cohere Transcribe 2 Full** (1.5 GB) makes [14% fewer mistakes in English, and a third fewer across all 14 languages](https://huggingface.co/CohereLabs/cohere-transcribe-2.0#results). It's slower, and needs about 3 GB of memory.
+
+Switch any time in the plugin's settings.
 
 ## Good to know
 
-- Your voice never leaves your device. The plugin goes online once, to download the speech model from Hugging Face.
+- Your voice never leaves your device. The plugin goes online only to download a speech model from Hugging Face.
 - It adds punctuation and drops the “um”.
 - It works on iPhone, iPad, Android, Windows, Mac and Linux.
-- It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
-- With Obsidian Sync Standard, install and update it on each device yourself. It's too big for that plan to sync.
+- It knows 14 languages and detects yours: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. Its menus follow the language you use Obsidian in.
+- On Obsidian Sync's Standard plan, install and update it on each device yourself. It's too big for that plan to sync.
+- On a phone, it takes over swiping down. You can change that in Obsidian's Toolbar settings, under Quick Action.
+- Before you uninstall, delete the speech models in the plugin's settings. Obsidian doesn't delete them for you.
 
 ## Open source
 
-MIT license. Built on Cohere Transcribe 2 Nano, its ONNX version by ryusei-46, and ONNX Runtime ([credits](https://github.com/scriptgenerator64/offline-dictation/blob/main/THIRD_PARTY_NOTICES.md)).
+MIT license. Built on Cohere Transcribe 2 ([credits](https://github.com/scriptgenerator64/offline-dictation/blob/main/THIRD_PARTY_NOTICES.md)).
 
 Found a bug? [Report it](https://github.com/scriptgenerator64/offline-dictation/issues/new/choose). Pull requests are welcome.

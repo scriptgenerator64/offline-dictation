@@ -1,4 +1,5 @@
 import { Notice, Platform, type Plugin, setTooltip } from 'obsidian';
+import { t } from './i18n.ts';
 
 /**
  * In the status bar: a dot and the time while recording, then "Transcribing…" until the text is there. Click it to stop.
@@ -60,9 +61,9 @@ export class Indicator {
 	private update(): void {
 		const waiting = !this.recording && this.waiting > 0;
 		this.el.toggleClass('mod-clickable', this.recording);
-		setTooltip(this.el, this.recording ? 'Stop recording' : '', { placement: 'top' });
+		setTooltip(this.el, this.recording ? t('stopRecording') : '', { placement: 'top' });
 		this.dot.toggle(this.recording);
-		if (waiting) this.label.setText((this.text = 'Transcribing…'));
+		if (waiting) this.label.setText((this.text = t('transcribing')));
 		this.el.toggle(this.recording || waiting);
 		if (waiting) {
 			if (Platform.isMobile) this.notice ??= new Notice(this.text, 0);

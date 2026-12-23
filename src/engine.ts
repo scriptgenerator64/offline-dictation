@@ -2,13 +2,19 @@ import workerSource from 'inline:./engine/worker.ts';
 import { apiVersion, type App } from 'obsidian';
 import runtime from 'runtime:wasm';
 import { gunzip } from './gzip.ts';
-import type { RequestMessage, Requests, RequestType, ResponseMessage } from './protocol.ts';
+import type { TranscribeOptions, Transcript } from './engine/nano.ts';
+import type { ModelName, RequestMessage, Requests, RequestType, ResponseMessage } from './protocol.ts';
 
 /**
  * Looking for a graphics processor can freeze the window for two seconds, only to find none.
  * This remembers the version of Obsidian that found none, so that only a new version looks again.
  */
-const NO_GPU = 'offline-dictation-no-gpu';
+const NO_GPU: Record<ModelName, string> = { nano: 'offline-dictation-no-gpu', full: 'offline-dictation-no-gpu-full' };
+/**
+ * Phones end an app that uses too much memory, without a word. This is set while the big model has yet to prove
+ * itself, so if it is still there when the plugin starts, the big model took Obsidian down with it.
+ */
+const TRYING = 'offline-dictation-trying';
 const CLOSED = 'The speech engine was closed';
 
 type Pending = { resolve: (value: never) => void; reject: (error: Error) => void };
@@ -16,6 +22,9 @@ type Pending = { resolve: (value: never) => void; reject: (error: Error) => void
 /** Owns the worker that holds the model. Closing it is the only way to give its memory back. */
 export class Engine {
 	onDownload: (done: number) => void = () => {};
+	/** The big model failed, and Nano has taken over. */
+	onFallBack: () => void = () => {};
+	private model: ModelName = 'nano';
 	private worker: Worker | undefined;
 	private url = '';
 	private loading: Promise<void> | undefined;
@@ -38,18 +47,58 @@ export class Engine {
 		});
 	}
 
+	use(model: ModelName): void {
+		if (model === this.model) return;
+		this.close(); // Before the change, as it looks at the model.
+		this.model = model;
+	}
+
+	/** Whether Obsidian closed the last time the big model was tried. Answers yes only once. */
+	diedTrying(): boolean {
+		const died = this.app.loadLocalStorage(TRYING) !== null;
+		this.proven();
+		return died;
+	}
+
+	/** For when Obsidian closes the normal way, or the big model works. */
+	proven(): void {
+		this.app.saveLocalStorage(TRYING, null);
+	}
+
+	/** An engine that failed starts again from nothing, so a second try is worth it: on the CPU, and with Nano. */
+	async transcribe(audio: Float32Array, options: TranscribeOptions): Promise<Transcript> {
+		const { model } = this;
+		return this.attempt(audio, options, true).catch(() => {
+			if (model === 'full' && this.model === 'full') {
+				this.use('nano');
+				this.onFallBack();
+			}
+			return this.attempt(audio, options, false);
+		});
+	}
+
+	/** One try, without the safety net. */
+	async attempt(audio: Float32Array, options: TranscribeOptions, tryGpu: boolean): Promise<Transcript> {
+		await this.load(tryGpu);
+		const transcript = await this.request('transcribe', { audio, options });
+		if (this.model === 'full') this.proven();
+		return transcript;
+	}
+
 	/** Loads the model, or returns the load that is already under way or done. */
 	load(tryGpu = true): Promise<void> {
 		if (this.loading) return this.loading;
-		const gpu = tryGpu && this.app.loadLocalStorage(NO_GPU) !== apiVersion;
+		const { model } = this;
+		const gpu = tryGpu && this.app.loadLocalStorage(NO_GPU[model]) !== apiVersion;
+		if (model === 'full') this.app.saveLocalStorage(TRYING, true);
 		const loading: Promise<void> = unpackRuntime()
 			.then((wasm) => {
 				// Closed while unpacking: a request now would start a new worker that nobody is waiting for.
 				if (this.loading !== loading) throw new Error(CLOSED);
-				return this.request('load', { runtime: wasm, gpu }, [wasm]);
+				return this.request('load', { model, runtime: wasm, gpu }, [wasm]);
 			})
 			.then((inVain) => {
-				if (inVain) this.app.saveLocalStorage(NO_GPU, apiVersion);
+				if (inVain) this.app.saveLocalStorage(NO_GPU[model], apiVersion);
 			})
 			.catch((error) => {
 				if (this.loading === loading) this.loading = undefined;
@@ -59,6 +108,7 @@ export class Engine {
 	}
 
 	close(reason = CLOSED): void {
+		if (this.loading && this.model === 'full') this.proven();
 		this.worker?.terminate();
 		URL.revokeObjectURL(this.url);
 		this.worker = undefined;

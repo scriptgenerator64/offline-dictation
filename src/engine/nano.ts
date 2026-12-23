@@ -4,7 +4,7 @@ import { type LANGUAGES, SAMPLE_RATE } from '../protocol.ts';
 import { logMel, MEL_BINS } from './features.ts';
 import type { Tokenizer } from './tokenizer.ts';
 
-export type Language = keyof typeof LANGUAGES | 'auto';
+export type Language = (typeof LANGUAGES)[number] | 'auto';
 type Style = 'clean' | 'verbatim';
 
 export interface TranscribeOptions {
@@ -20,7 +20,6 @@ export interface Transcript {
 	seconds: number;
 }
 
-const LAYERS = 4;
 const KV_HEADS = 4;
 const HEAD_DIM = 128;
 const MAX_TOKENS = 512;
@@ -29,23 +28,26 @@ const FRAME_SECONDS = 0.08;
 
 type TensorConstructor = typeof Tensor;
 
-/** Cohere Transcribe 2 Nano: one encoder pass, then greedy decoding with a KV cache. */
+/** Cohere Transcribe 2, Nano or not: one encoder pass, then greedy decoding with a KV cache. */
 export class Nano {
 	private readonly TensorClass: TensorConstructor;
 	private readonly encoder: InferenceSession;
 	private readonly decoder: InferenceSession;
 	private readonly tokenizer: Tokenizer;
+	private readonly layers: number;
 
 	constructor(
 		TensorClass: TensorConstructor,
 		encoder: InferenceSession,
 		decoder: InferenceSession,
 		tokenizer: Tokenizer,
+		layers: number,
 	) {
 		this.TensorClass = TensorClass;
 		this.encoder = encoder;
 		this.decoder = decoder;
 		this.tokenizer = tokenizer;
+		this.layers = layers;
 	}
 
 	/** `audio` is mono 16 kHz, at most 35 seconds. */
@@ -57,7 +59,7 @@ export class Nano {
 
 		const { timestamp_logprobs: timings, ...encoded } = await this.encoder.run(
 			{ input_features: new this.TensorClass('float32', data, [1, frames, MEL_BINS]) },
-			['timestamp_logprobs', ...Array.from({ length: LAYERS }, (_, i) => [`cross_k_${i}`, `cross_v_${i}`]).flat()],
+			['timestamp_logprobs', ...Array.from({ length: this.layers }, (_, i) => [`cross_k_${i}`, `cross_v_${i}`]).flat()],
 		);
 
 		const end = this.tokenizer.id('<|endoftext|>');
@@ -71,7 +73,7 @@ export class Nano {
 		].map((piece) => this.tokenizer.id(piece));
 
 		let past: Record<string, Tensor> = {};
-		for (let i = 0; i < LAYERS; i++) {
+		for (let i = 0; i < this.layers; i++) {
 			for (const kind of ['k', 'v']) {
 				past[`past_${kind}_${i}`] = new this.TensorClass('float32', new Float32Array(0), [1, KV_HEADS, 0, HEAD_DIM]);
 			}
@@ -84,7 +86,7 @@ export class Nano {
 			const output = await this.decoder.run({ input_ids: ids, ...past, ...encoded });
 			for (const tensor of Object.values(past)) tensor.dispose();
 			past = {};
-			for (let i = 0; i < LAYERS; i++) {
+			for (let i = 0; i < this.layers; i++) {
 				past[`past_k_${i}`] = output[`present_k_${i}`]!;
 				past[`past_v_${i}`] = output[`present_v_${i}`]!;
 			}

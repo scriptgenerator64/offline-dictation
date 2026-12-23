@@ -1,22 +1,35 @@
 import * as ort from 'onnxruntime-web/webgpu';
 import decoderIndex from '../../assets/decoder_int8.index.gz';
 import encoderIndex from '../../assets/encoder_q4.index.gz';
+import fullDecoderIndex from '../../assets/full_decoder_int8.index.gz';
+import fullEncoderIndex from '../../assets/full_encoder_q4.index.gz';
 import tokenizerJson from '../../assets/tokenizer.json.gz';
 import { gunzip } from '../gzip.ts';
 import { messageOf, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from '../protocol.ts';
-import { type FileName, install, openLazily, removeAll } from './files.ts';
+import { install, openLazily, removeAll } from './files.ts';
 import { Nano } from './nano.ts';
 import { Tokenizer, type TokenizerJson } from './tokenizer.ts';
 
+/** Each model without its weights, which point into the downloaded files, and how much memory to reserve for it. */
+const MODELS = {
+	nano: { encoder: encoderIndex, encoderFile: 'encoder_q4.onnx', decoder: decoderIndex, decoderFile: 'decoder_int8.onnx', layers: 4, gigabytes: 1 },
+	full: { encoder: fullEncoderIndex, encoderFile: 'full_encoder_q4.onnx', decoder: fullDecoderIndex, decoderFile: 'full_decoder_int8.onnx', layers: 8, gigabytes: 3 },
+};
+
 /**
  * ONNX Runtime reserves 4 GB of shared memory for its heap, which iPhones refuse
- * ("RangeError: Out of memory"). We need about 550 MB, so reserve far less.
+ * ("RangeError: Out of memory"). Nano needs about 550 MB and the big model 1.8 GB, so reserve less.
  */
+let gigabytes = 1;
 const NativeMemory = WebAssembly.Memory;
 WebAssembly.Memory = class extends NativeMemory {
 	constructor(descriptor: WebAssembly.MemoryDescriptor) {
-		const pages = 16384; // 1 GB
-		super((descriptor.maximum ?? 0) > pages ? { ...descriptor, maximum: pages } : descriptor);
+		const reserve = (most: number) => ({ ...descriptor, maximum: Math.min(descriptor.maximum ?? 65536, most * 16384) });
+		try {
+			super(reserve(gigabytes));
+		} catch {
+			super(reserve(Math.min(gigabytes, 2))); // The most that a phone may grant.
+		}
 	}
 };
 
@@ -28,8 +41,7 @@ type Device = 'gpu' | 'cpu';
 
 let nano: Nano | undefined;
 
-/** `index` is the model without its weights, which point into the downloaded file. */
-async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Device): Promise<ort.InferenceSession> {
+async function open(index: Uint8Array<ArrayBuffer>, name: string, device: Device): Promise<ort.InferenceSession> {
 	const weights = await openLazily(name);
 	try {
 		return await ort.InferenceSession.create(new Uint8Array(await gunzip(index).arrayBuffer()), {
@@ -41,16 +53,18 @@ async function open(index: Uint8Array<ArrayBuffer>, name: FileName, device: Devi
 	}
 }
 
-async function load({ runtime, gpu }: Requests['load']['params']): Promise<boolean> {
+async function load({ model, runtime, gpu }: Requests['load']['params']): Promise<boolean> {
+	const { encoder, encoderFile, decoder, decoderFile, layers } = MODELS[model];
+	gigabytes = MODELS[model].gigabytes; // ONNX Runtime makes its heap once, with the first session.
 	ort.env.wasm.wasmBinary = runtime;
 	const tokenizer = new Tokenizer((await gunzip(tokenizerJson).json()) as TokenizerJson);
 	const start = async (device: Device) => {
 		const sessions: ort.InferenceSession[] = [];
 		try {
-			sessions.push(await open(encoderIndex, 'encoder_q4.onnx', device));
+			sessions.push(await open(encoder, encoderFile, device));
 			// The decoder takes many tiny steps, which the CPU does faster than a round trip to the GPU.
-			sessions.push(await open(decoderIndex, 'decoder_int8.onnx', 'cpu'));
-			const candidate = new Nano(ort.Tensor, sessions[0]!, sessions[1]!, tokenizer);
+			sessions.push(await open(decoder, decoderFile, 'cpu'));
+			const candidate = new Nano(ort.Tensor, sessions[0]!, sessions[1]!, tokenizer, layers);
 			// Compiles the GPU shaders, and proves that the device works before we rely on it.
 			if (device === 'gpu') await candidate.transcribe(new Float32Array(), { language: 'en', style: 'clean' });
 			nano = candidate;
@@ -67,7 +81,7 @@ async function load({ runtime, gpu }: Requests['load']['params']): Promise<boole
 }
 
 const handlers: { [T in RequestType]: (params: Requests[T]['params']) => Promise<Requests[T]['result']> } = {
-	install: () => install(reportDownload()),
+	install: (model) => install(model, reportDownload()),
 	remove: removeAll,
 	load,
 	transcribe: ({ audio, options }) => {
