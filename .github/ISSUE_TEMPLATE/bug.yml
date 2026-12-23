@@ -20,7 +20,7 @@ body:
     id: versions
     attributes:
       label: Versions of Obsidian and Offline Dictation
-      placeholder: Obsidian 1.12.7, Offline Dictation 0.3.0
+      placeholder: Obsidian 1.12.7, Offline Dictation 0.5.0
     validations:
       required: true
   - type: input

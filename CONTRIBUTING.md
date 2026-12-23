@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome.
 
 ## Report a bug
 
-[Open an issue](https://github.com/scriptgenerator64/offline-dictation/issues/new/choose) and say which device you use. Reports from Android, Mac, iPad and Linux are especially useful.
+[Open an issue](https://github.com/scriptgenerator64/offline-dictation/issues/new/choose) and say which device you use. Reports from Android, Mac, iPad and Linux are especially useful, and so are corrections to the translations.
 
 ## Build it
 
@@ -29,6 +29,7 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<your vault>/.obsidian/plug
 | `src/segmenter.ts` | Cuts speech into overlapping pieces and joins their text |
 | `src/engine/` | The speech engine, which runs in a worker |
 | `src/setup.ts`, `src/settings.ts` | What the user sees |
+| `src/texts.ts` | Everything the plugin says, in every language |
 | `scripts/` | Prepares the model files for download |
 
 ## Send a pull request
