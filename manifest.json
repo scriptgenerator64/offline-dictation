@@ -3,7 +3,7 @@
 	"name": "Offline Dictation",
 	"version": "0.5.0",
 	"minAppVersion": "1.8.7",
-	"description": "Private, offline voice to text on desktop and mobile, in 14 languages. More accurate speech transcription than Whisper, and fast even on a phone.",
+	"description": "More accurate than Whisper, even on your phone. Free, private voice typing and speech to text in 14 languages, on desktop and mobile.",
 	"author": "scriptgenerator64",
 	"authorUrl": "https://github.com/scriptgenerator64",
 	"isDesktopOnly": false
