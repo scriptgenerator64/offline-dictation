@@ -17,6 +17,7 @@ type Internals = App & {
 		printHotkeyForCommand(id: string): string;
 		save(): Promise<void>;
 	};
+	commands: { executeCommandById(id: string): boolean };
 	setting: { open(): void; openTabById(id: string): { setQuery(query: string): void } };
 };
 
@@ -132,7 +133,7 @@ export class SetupModal extends Modal {
 	}
 
 	private running(): void {
-		const { contentEl, plugin } = this;
+		const { contentEl } = this;
 		const text = contentEl.createDiv({ cls: 'offline-dictation-progress' });
 		this.progress = { bar: new ProgressBarComponent(contentEl), text, from: undefined };
 		this.showProgress();
@@ -184,6 +185,15 @@ export class HowToModal extends Modal {
 			for (const key of trigger.keys(app).split(/ \+ | /)) this.titleEl.createEl('kbd', { text: key === '⌥' ? '⌥ Option' : key });
 			this.titleEl.appendText(after);
 			contentEl.createEl('p', { text: t('pressToStop') });
+			// Obsidian ignores shortcuts while a window is open, but people press what they have just read.
+			const { commands, hotkeyManager } = app as Internals;
+			for (const { modifiers, key } of hotkeyManager.getHotkeys(COMMAND) ?? []) {
+				this.scope.register(modifiers, key, () => {
+					this.close();
+					commands.executeCommandById(COMMAND);
+					return false;
+				});
+			}
 		}
 		button(contentEl, t('gotIt'), () => this.close());
 	}
