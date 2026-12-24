@@ -1,7 +1,7 @@
 {
 	"id": "offline-dictation",
 	"name": "Offline Dictation",
-	"version": "0.5.2",
+	"version": "0.5.3",
 	"minAppVersion": "1.8.7",
 	"description": "More accurate than Whisper, even on your phone. Free, private voice typing and speech to text in 14 languages, on desktop and mobile. Your voice never leaves your device.",
 	"author": "scriptgenerator64",

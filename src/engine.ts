@@ -3,7 +3,7 @@ import { apiVersion, type App } from 'obsidian';
 import runtime from 'runtime:wasm';
 import { gunzip } from './gzip.ts';
 import type { TranscribeOptions, Transcript } from './engine/nano.ts';
-import type { ModelName, RequestMessage, Requests, RequestType, ResponseMessage } from './protocol.ts';
+import { messageOf, type ModelName, type RequestMessage, type Requests, type RequestType, type ResponseMessage } from './protocol.ts';
 
 /**
  * Looking for a graphics processor can freeze the window for two seconds, only to find none.
@@ -16,6 +16,7 @@ const NO_GPU: Record<ModelName, string> = { nano: 'offline-dictation-no-gpu', fu
  */
 const TRYING = 'offline-dictation-trying';
 const CLOSED = 'The speech engine was closed';
+const OFF = 'The plugin was turned off';
 
 type Pending = { resolve: (value: never) => void; reject: (error: Error) => void };
 
@@ -38,7 +39,7 @@ export class Engine {
 	}
 
 	request<T extends RequestType>(type: T, params: Requests[T]['params'], transfer: Transferable[] = []): Promise<Requests[T]['result']> {
-		if (this.off) return Promise.reject(new Error('The plugin was turned off'));
+		if (this.off) return Promise.reject(new Error(OFF));
 		const worker = (this.worker ??= this.start());
 		const id = this.nextId++;
 		return new Promise((resolve, reject) => {
@@ -68,8 +69,12 @@ export class Engine {
 	/** An engine that failed starts again from nothing, so a second try is worth it: on the CPU, and with Nano. */
 	async transcribe(audio: Float32Array, options: TranscribeOptions): Promise<Transcript> {
 		const { model } = this;
-		return this.attempt(audio, options, true).catch(() => {
-			if (model === 'full' && this.model === 'full') {
+		return this.attempt(audio, options, true).catch((error) => {
+			// Another model took over in the meantime. Nothing failed, so this starts afresh with that one.
+			if (model !== this.model) return this.transcribe(audio, options);
+			// Closed on purpose, so nothing failed here either, and a second try would start the engine again.
+			if (this.off || messageOf(error) === CLOSED) throw error;
+			if (model === 'full') {
 				this.use('nano');
 				this.onFallBack();
 			}
@@ -88,6 +93,7 @@ export class Engine {
 	/** Loads the model, or returns the load that is already under way or done. */
 	load(tryGpu = true): Promise<void> {
 		if (this.loading) return this.loading;
+		if (this.off) return Promise.reject(new Error(OFF)); // Before it notes that the big model is being tried.
 		const { model } = this;
 		const gpu = tryGpu && this.app.loadLocalStorage(NO_GPU[model]) !== apiVersion;
 		if (model === 'full') this.app.saveLocalStorage(TRYING, true);
@@ -120,7 +126,7 @@ export class Engine {
 	/** For when the plugin is turned off. Work that is still under way would start the engine again. */
 	turnOff(): void {
 		this.off = true;
-		this.close();
+		this.close(OFF);
 	}
 
 	private start(): Worker {

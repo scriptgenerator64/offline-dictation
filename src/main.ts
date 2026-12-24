@@ -21,6 +21,8 @@ const CHECK_SECONDS = 12;
 /** What this device remembers: the model it uses, and that the setup has opened by itself. */
 const MODEL = 'offline-dictation-model';
 const WELCOMED = 'offline-dictation-welcomed';
+/** Why a download stopped, if the models were deleted meanwhile. */
+const DELETED = 'Deleted';
 
 export default class OfflineDictation extends Plugin {
 	settings: Settings = DEFAULT_SETTINGS;
@@ -151,7 +153,7 @@ export default class OfflineDictation extends Plugin {
 		} catch (error) {
 			this.download.error = messageOf(error);
 			console.error(error);
-			if (!this.setupOpen) new Notice(t('stoppedNotice'));
+			if (!this.setupOpen && this.download.error !== DELETED) new Notice(t('stoppedNotice'));
 		}
 		allowSleep();
 		this.downloader.close();
@@ -175,7 +177,7 @@ export default class OfflineDictation extends Plugin {
 	}
 
 	async removeModels(): Promise<void> {
-		this.downloader.close('Deleted'); // Stops a download, which would hold on to its file.
+		this.downloader.close(DELETED); // Stops a download, which would hold on to its file.
 		this.engine.close();
 		await this.engine.request('remove', undefined);
 		this.engine.close();
