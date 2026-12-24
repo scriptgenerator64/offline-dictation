@@ -12,7 +12,7 @@ This plugin runs a compressed copy of it right inside Obsidian. When you stop ta
 
 ## How to use
 
-On an iPhone or Android phone, swipe down from the title bar. On a computer, press **Alt+Q** (**⌥+Q** on a Mac). Talk, then do it again to stop.
+On an iPhone or Android phone, swipe down from the title bar. On a computer, press **Alt+Q** (**⌥Q** on a Mac). Talk, then do it again to stop.
 
 ## Good to know
 
