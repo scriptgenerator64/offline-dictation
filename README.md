@@ -4,7 +4,7 @@
 
 Free. No cloud, no account, no API key.
 
-![Demo: Alt+Q is pressed and a sentence is spoken. Alt+Q is pressed again, and a second later the sentence is in the note, punctuated and without the “um”.](https://raw.githubusercontent.com/scriptgenerator64/offline-dictation/main/docs/demo.gif)
+![Demo: Alt+Q is pressed and a sentence is spoken. Alt+Q is pressed again, and a second later the sentence is in the note, punctuated and without the “um”.](https://cdn.jsdelivr.net/gh/scriptgenerator64/offline-dictation@0.5.4/docs/demo.gif)
 
 In December 2026, Cohere released a speech model that [gets about 30% fewer English words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results), yet is small enough for a phone. This is a breakthrough.
 
