@@ -23,8 +23,7 @@ export class Recorder {
 
 	/** `onLost` is called when the microphone goes away, as when a headset is unplugged. */
 	async start(onAudio: (samples: Float32Array) => void, onLost: () => void): Promise<void> {
-		// Else the one before would let the screen sleep, a switch that phones don't count, while this one records.
-		await closing;
+		await closing; // One microphone at a time.
 		this.allowSleep = keepAwake(); // Before the microphone prompt, as browsers grant it only shortly after a tap.
 		try {
 			this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false } });
