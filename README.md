@@ -6,9 +6,9 @@ Free. No cloud, no account, no API key.
 
 ![Demo: Alt+Q is pressed and a sentence is spoken. Alt+Q is pressed again, and a second later the sentence is in the note, punctuated and without the “um”.](https://cdn.jsdelivr.net/gh/scriptgenerator64/offline-dictation@0.5.4/docs/demo.gif)
 
-In December 2026, Cohere released Transcribe 2, a speech model in two sizes. Even the small one, Nano, [gets about 30% fewer English words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results), and it runs on a phone.
+In December 2026, Cohere released Transcribe 2, a speech model in two sizes. Nano [gets about 30% fewer English words wrong than OpenAI's largest Whisper](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano#results), and Full about 40% fewer.
 
-This plugin runs compressed copies of both right inside Obsidian. You pick: Nano is faster, Full is more accurate. With Nano, your text is there almost instantly when you stop talking, even on an old iPhone 13 in low power mode.
+This plugin runs compressed copies of both right inside Obsidian. With Nano, your text is there almost instantly when you stop talking, even on an old iPhone 13 in low power mode. Full is slower, and needs a powerful device.
 
 ## How to use
 
@@ -19,7 +19,6 @@ This plugin runs compressed copies of both right inside Obsidian. You pick: Nano
 
 - It works offline and never sends your voice anywhere. It goes online only to download the model you pick from Hugging Face: 256 MB for Nano, 1.5 GB for Full.
 - It knows 14 languages and detects yours: Arabic, Chinese (Mandarin), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
-- Full needs a powerful device. You can switch models in the plugin's settings.
 - On a phone, it takes over swiping down. You can change that in Obsidian's settings.
 - If you use Obsidian Sync, you may have to install the plugin on each device yourself.
 - Before you uninstall, delete the speech models in the plugin's settings. Obsidian leaves them behind.
