@@ -1,11 +1,11 @@
 /** Everything the plugin says, in the languages it understands. Words in braces are filled in by t() in i18n.ts, and \u00a0 keeps French marks on the same line as their word. */
 const en = {
-	toggleRecording: 'Toggle recording',
-	discardRecording: 'Discard recording',
+	toggleRecording: 'Start/stop recording',
+	discardRecording: 'Discard current recording', // Longer than the one above, so that Obsidian lists that one first.
 	stopRecording: 'Stop recording',
 	transcribing: 'Transcribing…',
 
-	setupTitle: 'Offline Dictation Setup',
+	setupTitle: 'Set Up Offline Dictation',
 	getModel: 'Get {model}',
 	pickModel: 'Pick a speech model. It downloads once.',
 	nanoDesc: 'Small and fast, even on a phone.',
