@@ -7,6 +7,33 @@
 	background: var(--color-red);
 }
 
+/* On phones and tablets, in the middle of the title bar. A tablet has its tabs above that. */
+.offline-dictation-indicator.mod-raised {
+	position: fixed;
+	z-index: var(--layer-status-bar);
+	top: calc(var(--view-header-top-offset, calc(var(--safe-area-inset-top) + var(--native-tab-row-height, var(--header-height)))) + var(--view-header-height) / 2);
+	left: 50%;
+	transform: translate(-50%, -50%);
+	height: var(--touch-size-m); /* As tall as the buttons next to it. */
+	line-height: calc(var(--touch-size-m) - 2px); /* Less its border. */
+	padding: 0 var(--size-4-3);
+	border-radius: var(--touch-size-m);
+	background: var(--raised-background, var(--background-secondary));
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	max-width: calc(100vw - 220px); /* Clear of the buttons on both sides, in the languages that need more words. */
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+/* Phones have the title there only if it isn't shown in the note. */
+.offline-dictation-shown .view-header-title-container {
+	visibility: hidden;
+}
+
 .offline-dictation-progress {
 	margin-bottom: var(--size-4-2);
 	font-variant-numeric: tabular-nums;

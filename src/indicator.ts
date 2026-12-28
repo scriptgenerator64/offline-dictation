@@ -1,25 +1,36 @@
-import { Notice, Platform, type Plugin, setTooltip } from 'obsidian';
+import { Platform, type Plugin, setTooltip } from 'obsidian';
 import { t } from './i18n.ts';
+
+/** On the page while a phone shows the indicator, as a title in the title bar makes room for it. */
+const SHOWN = 'offline-dictation-shown';
 
 /**
  * In the status bar: a dot and the time while recording, then "Transcribing…" until the text is there. Click it to stop.
- * Phones and tablets have no status bar, but show a dot of their own while the microphone is on. There, a notice
- * fills the wait for the text. A new recording can start during the wait, and has the indicator until it stops.
+ * Phones and tablets have no status bar, so there it is in the middle of the title bar, and touches go through it: a
+ * swipe that starts on it must still stop the recording. A new recording can start during the wait, and has the
+ * indicator until it stops.
  */
 export class Indicator {
 	private readonly el: HTMLElement;
 	private readonly dot: HTMLElement;
 	private readonly label: HTMLElement;
-	private notice: Notice | undefined;
 	private text = '';
 	private recording = false;
 	/** Recordings that have stopped, and whose text is not there yet. */
 	private waiting = 0;
 
 	constructor(plugin: Plugin, onClick: () => void) {
-		this.el = Platform.isMobile ? createDiv() : plugin.addStatusBarItem();
+		if (Platform.isMobile) {
+			this.el = document.body.createDiv('mod-raised'); // Obsidian's look for what floats over a note.
+			plugin.register(() => {
+				this.el.remove();
+				document.body.removeClass(SHOWN);
+			});
+		} else {
+			this.el = plugin.addStatusBarItem();
+			this.el.setAttr('role', 'button');
+		}
 		this.el.addClass('offline-dictation-indicator');
-		this.el.setAttr('role', 'button');
 		this.dot = this.el.createSpan({ cls: 'offline-dictation-dot' });
 		this.label = this.el.createSpan();
 		this.el.hide();
@@ -65,11 +76,6 @@ export class Indicator {
 		this.dot.toggle(this.recording);
 		if (waiting) this.label.setText((this.text = t('transcribing')));
 		this.el.toggle(this.recording || waiting);
-		if (waiting) {
-			if (Platform.isMobile) this.notice ??= new Notice(this.text, 0);
-		} else {
-			this.notice?.hide();
-			this.notice = undefined;
-		}
+		if (Platform.isMobile) document.body.toggleClass(SHOWN, this.recording || waiting);
 	}
 }
