@@ -145,9 +145,9 @@ export class Engine {
 }
 
 /** ONNX Runtime travels inside the plugin, so that the only download is the model's weights. */
-function unpackRuntime(): Promise<ArrayBuffer> {
+async function unpackRuntime(): Promise<ArrayBuffer> {
 	const binary = atob(runtime());
 	const bytes = new Uint8Array(binary.length);
 	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return gunzip(bytes).arrayBuffer();
+	return (await gunzip(bytes)).buffer;
 }

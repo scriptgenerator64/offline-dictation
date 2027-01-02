@@ -78,7 +78,7 @@ async function download(dir: FileSystemDirectoryHandle, url: string, name: strin
 			const size = Math.min(PART, total - at);
 			let part: Uint8Array;
 			try {
-				part = new Uint8Array(await fetchPart(`${url}.${number}.gz`, (done) => onBytes(at + done * size)));
+				part = await fetchPart(`${url}.${number}.gz`, (done) => onBytes(at + done * size));
 				if (part.length !== size) throw new Error(`Part ${number} of ${name} has the wrong size`);
 				failures = 0;
 			} catch (error) {
@@ -98,7 +98,7 @@ async function download(dir: FileSystemDirectoryHandle, url: string, name: strin
 }
 
 /** Fetches and unpacks one part. A connection that goes silent is cut, so that it can be made again. */
-async function fetchPart(url: string, onProgress: (done: number) => void): Promise<ArrayBuffer> {
+async function fetchPart(url: string, onProgress: (done: number) => void): Promise<Uint8Array> {
 	const connection = new AbortController();
 	const stalled = () => connection.abort(new Error('The connection went silent'));
 	let timer = self.setTimeout(stalled, STALLED_MS);
@@ -116,7 +116,7 @@ async function fetchPart(url: string, onProgress: (done: number) => void): Promi
 				controller.enqueue(chunk);
 			},
 		});
-		return await gunzip(response.body.pipeThrough(watch)).arrayBuffer(); // Fails if the part is incomplete or damaged.
+		return await gunzip(response.body.pipeThrough(watch)); // Fails if the part is incomplete or damaged.
 	} finally {
 		self.clearTimeout(timer);
 	}

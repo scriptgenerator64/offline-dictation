@@ -44,7 +44,7 @@ let nano: Nano | undefined;
 async function open(index: Uint8Array<ArrayBuffer>, name: string, device: Device): Promise<ort.InferenceSession> {
 	const weights = await openLazily(name);
 	try {
-		return await ort.InferenceSession.create(new Uint8Array(await gunzip(index).arrayBuffer()), {
+		return await ort.InferenceSession.create(await gunzip(index), {
 			executionProviders: [device === 'gpu' ? 'webgpu' : 'wasm'],
 			externalData: [{ path: name, data: weights.data }],
 		});
@@ -57,7 +57,7 @@ async function load({ model, runtime, gpu }: Requests['load']['params']): Promis
 	const { encoder, encoderFile, decoder, decoderFile, layers } = MODELS[model];
 	gigabytes = MODELS[model].gigabytes; // ONNX Runtime makes its heap once, with the first session.
 	ort.env.wasm.wasmBinary = runtime;
-	const tokenizer = new Tokenizer((await gunzip(tokenizerJson).json()) as TokenizerJson);
+	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await gunzip(tokenizerJson))) as TokenizerJson);
 	const start = async (device: Device) => {
 		const sessions: ort.InferenceSession[] = [];
 		try {
