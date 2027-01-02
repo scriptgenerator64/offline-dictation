@@ -97,28 +97,34 @@ export class Engine {
 		const { model } = this;
 		const gpu = tryGpu && this.app.loadLocalStorage(NO_GPU[model]) !== apiVersion;
 		if (model === 'full') this.app.saveLocalStorage(TRYING, true);
-		const loading: Promise<void> = unpackRuntime()
-			.then((wasm) => {
-				// Closed while unpacking: a request now would start a new worker that nobody is waiting for.
-				if (this.loading !== loading) throw new Error(CLOSED);
-				return this.request('load', { model, runtime: wasm, gpu }, [wasm]);
-			})
-			.then((inVain) => {
-				if (inVain) this.app.saveLocalStorage(NO_GPU[model], apiVersion);
-			})
-			.catch((error) => {
-				if (this.loading === loading) this.loading = undefined;
-				throw error;
-			});
+		const start = async (gpu: boolean): Promise<void> => {
+			const wasm = await unpackRuntime();
+			// Closed while unpacking: a request now would start a new worker that nobody is waiting for.
+			if (this.loading !== loading) throw new Error(CLOSED);
+			const inVain = await this.request('load', { model, runtime: wasm, gpu }, [wasm]);
+			if (!inVain) return;
+			// Not tried again until Obsidian updates: each try costs time and memory.
+			this.app.saveLocalStorage(NO_GPU[model], apiVersion);
+			this.stop(CLOSED); // After a GPU that failed, ONNX Runtime can hang on the CPU too, unless it starts from nothing.
+			return start(false);
+		};
+		const loading: Promise<void> = start(gpu).catch((error) => {
+			if (this.loading === loading) this.loading = undefined;
+			throw error;
+		});
 		return (this.loading = loading);
 	}
 
 	close(reason = CLOSED): void {
 		if (this.loading && this.model === 'full') this.proven();
+		this.loading = undefined;
+		this.stop(reason);
+	}
+
+	private stop(reason: string): void {
 		this.worker?.terminate();
 		URL.revokeObjectURL(this.url);
 		this.worker = undefined;
-		this.loading = undefined;
 		for (const { reject } of this.pending.values()) reject(new Error(reason));
 		this.pending.clear();
 	}

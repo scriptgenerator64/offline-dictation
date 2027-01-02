@@ -18,14 +18,18 @@ const { Engine } = await import('../src/engine.ts');
 type Message = { id: number; type: string; params: { model: string; gpu: boolean } };
 
 /** An engine with the big model, whose worker loads at once and leaves `answer` to say what comes of the sound. */
-function start(answer: (model: string) => { result: unknown } | { error: string } | undefined) {
+function start(answer: (model: string) => { result: unknown } | { error: string } | undefined, gpuWorks = true) {
 	const loads: string[] = [];
+	let workers = 0;
 	(globalThis as { Worker: unknown }).Worker = class {
 		onmessage?: (event: { data: unknown }) => void;
 		model = '';
+		constructor() {
+			workers++;
+		}
 		postMessage({ id, type, params }: Message): void {
 			if (type === 'load') loads.push(`${(this.model = params.model)} ${params.gpu ? 'gpu' : 'cpu'}`);
-			const data = type === 'load' ? { result: false } : answer(this.model);
+			const data = type === 'load' ? { result: params.gpu && !gpuWorks } : answer(this.model);
 			if (data) queueMicrotask(() => this.onmessage?.({ data: { id, ...data } }));
 		}
 		terminate(): void {}
@@ -45,7 +49,7 @@ function start(answer: (model: string) => { result: unknown } | { error: string 
 		while (loads.length < count) await new Promise((resolve) => setTimeout(resolve, 1));
 		await new Promise((resolve) => setTimeout(resolve, 1));
 	};
-	return { engine, text, loads, loaded, stored, fellBack: () => fellBack };
+	return { engine, text, loads, loaded, stored, fellBack: () => fellBack, workers: () => workers };
 }
 
 test('a model that takes over starts afresh with the sound on its way, on the GPU', async () => {
@@ -74,4 +78,15 @@ test('Nano takes over on the CPU when the big model fails', async () => {
 	assert.equal(await text, 'text');
 	assert.deepEqual(loads, ['full gpu', 'nano cpu']);
 	assert.equal(fellBack(), 1);
+});
+
+test('the big model goes on with the CPU in a new worker when the GPU fails', async () => {
+	const { engine, text, loads, fellBack, workers } = start(() => ({ result: 'text' }), false);
+	assert.equal(await text, 'text');
+	assert.deepEqual(loads, ['full gpu', 'full cpu']);
+	assert.equal(workers(), 2);
+	assert.equal(fellBack(), 0);
+	engine.close();
+	await engine.transcribe(new Float32Array(1), { language: 'en', style: 'clean' });
+	assert.deepEqual(loads, ['full gpu', 'full cpu', 'full cpu']);
 });

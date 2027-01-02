@@ -59,25 +59,16 @@ async function load({ model, runtime, gpu }: Requests['load']['params']): Promis
 	ort.env.wasm.wasmBinary = runtime;
 	const tokenizer = new Tokenizer(JSON.parse(new TextDecoder().decode(await gunzip(tokenizerJson))) as TokenizerJson);
 	const start = async (device: Device) => {
-		const sessions: ort.InferenceSession[] = [];
-		try {
-			sessions.push(await open(encoder, encoderFile, device));
-			// The decoder takes many tiny steps, which the CPU does faster than a round trip to the GPU.
-			sessions.push(await open(decoder, decoderFile, 'cpu'));
-			const candidate = new Nano(ort.Tensor, sessions[0]!, sessions[1]!, tokenizer, layers);
-			// Compiles the GPU shaders, and proves that the device works before we rely on it.
-			if (device === 'gpu') await candidate.transcribe(new Float32Array(), { language: 'en', style: 'clean' });
-			nano = candidate;
-		} catch (error) {
-			await Promise.allSettled(sessions.map((session) => session.release())); // Or a failed GPU would keep its memory.
-			throw error;
-		}
+		const listener = await open(encoder, encoderFile, device);
+		// The decoder takes many tiny steps, which the CPU does faster than a round trip to the GPU.
+		const candidate = new Nano(ort.Tensor, listener, await open(decoder, decoderFile, 'cpu'), tokenizer, layers);
+		// Compiles the GPU shaders, and proves that the device works before we rely on it.
+		if (device === 'gpu') await candidate.transcribe(new Float32Array(), { language: 'en', style: 'clean' });
+		nano = candidate;
 	};
-	// A GPU that is missing or fails is not tried again until Obsidian updates: each try costs time and memory.
-	const adapter = gpu ? await navigator.gpu?.requestAdapter().catch(() => null) : undefined;
-	const onGpu = !!adapter && (await start('gpu').then(() => true, () => false));
-	if (!onGpu) await start('cpu');
-	return gpu && !onGpu;
+	if (!gpu) return start('cpu').then(() => false);
+	const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+	return !adapter || start('gpu').then(() => false, () => true);
 }
 
 const handlers: { [T in RequestType]: (params: Requests[T]['params']) => Promise<Requests[T]['result']> } = {

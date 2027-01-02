@@ -6,7 +6,7 @@ export type ModelName = 'nano' | 'full';
 export interface Requests {
 	install: { params: ModelName; result: void };
 	remove: { params: undefined; result: void };
-	/** Takes the model, ONNX Runtime's WebAssembly file, and whether to look for a graphics processor. Says whether that was in vain. */
+	/** Takes the model, ONNX Runtime's WebAssembly file, and whether to look for a graphics processor. If that was in vain, it says so and loads nothing. */
 	load: { params: { model: ModelName; runtime: ArrayBuffer; gpu: boolean }; result: boolean };
 	transcribe: {
 		params: { audio: Float32Array; options: TranscribeOptions };
